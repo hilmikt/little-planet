@@ -16,4 +16,9 @@ describe("GameState", () => {
     expect(deserializeGameState("not json")).toBeNull();
     expect(deserializeGameState(JSON.stringify({ version: 99 }))).toBeNull();
   });
+
+  it("rejects an incomplete interaction prototype state", () => {
+    const incomplete = { version: 2, score: 0, planetName: "Little Planet" };
+    expect(deserializeGameState(JSON.stringify(incomplete))).toBeNull();
+  });
 });

@@ -34,6 +34,18 @@ outside world through small service interfaces for storage, audio, and lifecycle
 - `src/scenes/` contains the Phaser presentation shell. Future gameplay systems
   should be added under `src/core/systems/` and called from scenes through
   injected services.
+- `src/ui/planet-view.ts` owns Phaser-only procedural rendering, particles, and
+  pointer/touch binding. It consumes state and interaction effects but contains
+  no gameplay rules or platform APIs.
+
+## First interaction prototype
+
+`InteractionSystem` is a small, pure dispatch layer around three
+`InteractiveEntity` definitions: flower, cloud, and tree. It produces immutable
+next state plus semantic effects (`flower-bloom`, `cloud-rain`, and so on).
+`MainScene` passes those effects to `PlanetView`, which chooses the matching
+Phaser animation. Horizontal drag updates a bounded `planetRotation` value in
+the same platform-independent game state.
 
 ## Targets
 
@@ -48,7 +60,8 @@ outside world through small service interfaces for storage, audio, and lifecycle
 
 ## State and persistence
 
-`GameState` is versioned and serialized at the boundary. Web uses local storage
-when available and falls back to memory; Chrome uses `chrome.storage.local`;
-YouTube currently uses a documented in-memory placeholder. These choices are
-invisible to core code.
+`GameState` is versioned and serializable at the boundary. It now includes
+flower growth/rain state, cloud and tree interaction state, and planet rotation.
+The first interaction prototype intentionally keeps that state in memory;
+storage adapters remain available for a later explicit persistence pass. Those
+adapter choices stay invisible to core code.

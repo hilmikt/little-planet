@@ -1,16 +1,21 @@
 import Phaser from "phaser";
 
+import type { InteractiveEntityId } from "../core/entities/interactive-entity.js";
 import { createInitialGameState, type GameState } from "../core/game-state.js";
+import {
+  InteractionSystem,
+  rotatePlanet,
+} from "../core/systems/interaction-system.js";
 import type { PlatformAdapter } from "../core/platform.js";
-
-const GAME_STATE_KEY = "little-planet.game-state";
+import { PlanetView } from "../ui/planet-view.js";
 
 export class MainScene extends Phaser.Scene {
+  private readonly interactionSystem = new InteractionSystem();
   private platform!: PlatformAdapter;
   private gameState: GameState = createInitialGameState();
-  private planet!: Phaser.GameObjects.Arc;
+  private planetView!: PlanetView;
   private title!: Phaser.GameObjects.Text;
-  private detail!: Phaser.GameObjects.Text;
+  private resetControl!: Phaser.GameObjects.Text;
 
   public constructor() {
     super("MainScene");
@@ -25,52 +30,71 @@ export class MainScene extends Phaser.Scene {
     }
 
     this.platform = platform;
-    this.createPlaceholderShell();
+    this.cameras.main.setBackgroundColor("#101a34");
+    this.planetView = new PlanetView(this, {
+      onInteract: (target) => this.interact(target),
+      onRotate: (deltaRadians) => this.rotatePlanet(deltaRadians),
+      onPlanetTap: () => this.planetView.pulsePlanet(),
+    });
+    this.createChrome();
+    this.layout();
+    this.planetView.render(this.gameState);
     this.scale.on(Phaser.Scale.Events.RESIZE, () => this.layout());
     void this.platform.lifecycle.start();
-    void this.restoreState();
+
+    this.time.delayedCall(650, () =>
+      this.planetView.playEffects(["flower-bloom"]),
+    );
   }
 
-  private createPlaceholderShell(): void {
-    this.planet = this.add.circle(0, 0, 96, 0x66d9ef, 1);
-    this.planet.setStrokeStyle(4, 0xb8f5ff, 1);
+  private createChrome(): void {
     this.title = this.add
       .text(0, 0, "Little Planet", {
-        color: "#f5fbff",
+        color: "#f4fbff",
         fontFamily: "Arial, sans-serif",
-        fontSize: "42px",
+        fontSize: "28px",
         fontStyle: "bold",
       })
-      .setOrigin(0.5);
-    this.detail = this.add
-      .text(0, 0, this.getDetailText(), {
-        color: "#a8b7d4",
+      .setOrigin(0.5, 0);
+
+    this.resetControl = this.add
+      .text(0, 0, "↻  Reset", {
+        color: "#d2e7ff",
         fontFamily: "Arial, sans-serif",
-        fontSize: "18px",
+        fontSize: "16px",
+        backgroundColor: "#223257",
+        padding: { x: 12, y: 8 },
       })
-      .setOrigin(0.5);
-    this.layout();
+      .setOrigin(1, 0.5)
+      .setInteractive({ useHandCursor: true });
+    this.resetControl.on(Phaser.Input.Events.POINTER_DOWN, () => this.reset());
   }
 
   private layout(): void {
-    const centerX = this.scale.width / 2;
-    const centerY = this.scale.height / 2;
-    this.planet.setPosition(centerX, centerY - 28);
-    this.title.setPosition(centerX, centerY + 112);
-    this.detail.setPosition(centerX, centerY + 150);
+    this.title.setPosition(this.scale.width / 2, 16);
+    this.resetControl.setPosition(this.scale.width - 16, 31);
+    this.planetView.layout();
+    this.planetView.render(this.gameState);
   }
 
-  private async restoreState(): Promise<void> {
-    const savedState =
-      await this.platform.storage.load<GameState>(GAME_STATE_KEY);
-    if (savedState !== null) {
-      this.gameState = savedState;
-      this.detail.setText(this.getDetailText());
-    }
+  private interact(target: InteractiveEntityId): void {
+    const result = this.interactionSystem.interact(target, this.gameState);
+    this.gameState = result.state;
+    this.planetView.render(this.gameState);
+    this.planetView.playEffects(result.effects);
+    void this.platform.audio.playEffect(target);
   }
 
-  private getDetailText(): string {
-    return `Architecture shell · ${this.platform.id} · state v${this.gameState.version}`;
+  private rotatePlanet(deltaRadians: number): void {
+    this.gameState = rotatePlanet(this.gameState, deltaRadians);
+    this.planetView.render(this.gameState);
+  }
+
+  private reset(): void {
+    this.gameState = createInitialGameState();
+    this.planetView.reset();
+    this.planetView.render(this.gameState);
+    this.planetView.pulsePlanet();
   }
 }
 

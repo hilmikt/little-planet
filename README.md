@@ -2,8 +2,7 @@
 
 Little Planet is a small cross-platform HTML5 game being prepared for web,
 Chrome Extension, and YouTube Playables distribution. This repository contains
-the production foundation and a minimal Phaser smoke-test shell; gameplay has
-not been started yet.
+the production foundation and its first playable interaction prototype.
 
 ## Quick start
 
@@ -14,8 +13,9 @@ npm install
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal. The shell should display a simple
-planet and the `Little Planet` title.
+Open the Vite URL shown in the terminal. Drag the tiny planet horizontally, or
+tap its flower, cloud, and tree to discover their reactions. Use `Reset` to
+return to the initial in-memory state.
 
 ## Commands
 
@@ -43,6 +43,15 @@ The Chrome adapter is prepared for offline extension operation and
 YouTube adapter intentionally contains no invented SDK calls. See
 [`docs/architecture.md`](docs/architecture.md) for the boundary details.
 
+## Current prototype
+
+`MainScene` hosts a lightweight procedural planet view: its colorful surface,
+flower, cloud, tree, glow, and particles are rendered with Phaser graphics—no
+large image assets are required. The pure `InteractionSystem` dispatches the
+three object interactions, while `PlanetView` is responsible only for input and
+visual feedback. Prototype state stays in memory: flower growth saturates over
+repeated taps, cloud rain encourages the flower, and the tree gently sways.
+
 ## Where future work belongs
 
 - Add gameplay state and rules to `src/core/`.
@@ -54,6 +63,6 @@ YouTube adapter intentionally contains no invented SDK calls. See
 - Put lightweight source assets under `assets/` (`sprites/`, `audio/`, `fonts/`,
   and `backgrounds/`). Large generated assets should not be committed casually.
 
-The current `BootScene`, `PreloadScene`, and `MainScene` are only an
-architectural smoke test. No gameplay mechanics, backend, analytics,
-authentication, or external APIs are included.
+This remains a deliberately small prototype: no progression, animals, houses,
+weather simulation, inventory, backend, analytics, authentication, or external
+APIs are included.
