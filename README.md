@@ -1,11 +1,29 @@
 # Little Planet
 
 A tiny living planet to touch, water and explore. Turn it, poke things, carry
-things, and see what happens. There are no timers, scores or ways to lose; only
-eighteen small wonders to come across.
+things around, and watch what comes of it. There are no timers, scores,
+currencies or ways to lose. What you do changes the planet for good.
 
 It runs in the browser, as an offline Chrome extension, and has a build prepared
 for YouTube Playables.
+
+## What there is to do
+
+- **Interact.** Flowers open, fruit falls, clouds rain where you carry them,
+  animals meet, boulders turn out to have something inside. Many things happen
+  only when two others come together.
+- **Discover.** A journal of 59 entries: plants, animals, sky, finds and
+  moments. What you have not found yet is a silhouette with a riddle.
+- **Change the planet.** Eight lasting changes, each caused by something you
+  did, such as a snowy north, a frog pond, a moon of its own or northern lights.
+  They bring new animals and plants, which make new discoveries possible.
+- **Wishes.** Up to three optional ideas, chosen from what is on your planet
+  right now. Granted ones do not come back, others can be asked for at any time,
+  and now and then the planet says thank you with something to place.
+- **New planets.** Each has its own coastline, colours and starting life. The
+  journal comes along; changes and wishes start afresh.
+
+The planet is saved as you play and is exactly as you left it when you return.
 
 ## Quick start
 
@@ -27,10 +45,11 @@ Open the URL shown in the terminal (http://127.0.0.1:5173).
 | Carry something | Drag it            | Drag it |            |
 | Zoom            | Wheel              | Pinch   |            |
 | Day and night   | Click the sun      | Tap it  |            |
-| Sound           | Button, top right  | Button  | M          |
+| Open the book   | Book button        | Button  | J          |
+| Sound           | Sound button       | Button  | M          |
 
-Clouds, creatures and fallen fruit can be carried. The star button opens the
-list of wonders, which is also where a new planet can be started.
+The book holds the journal, the wishes, the state of the planet, and settings:
+sound, volume, less movement, whether a wish stays in view, and beginning again.
 
 ## Commands
 
@@ -45,12 +64,17 @@ npm run build:chrome  # dist/chrome, a Manifest V3 extension
 npm run build:youtube # dist/youtube, uses the Playables SDK
 ```
 
-To try the extension, build it, open `chrome://extensions`, switch on Developer
-mode, choose "Load unpacked" and select `dist/chrome`.
+Each build is about 1.5 MB (0.4 MB compressed), most of it Phaser.
 
-The YouTube build follows the public SDK documentation but has not been run
-inside YouTube or certified. The open points are listed in
-[docs/architecture.md](docs/architecture.md#youtube-playables).
+## Platforms
+
+- **Web.** Upload `dist/web` to any static host, in any folder.
+- **Chrome.** Build it, open `chrome://extensions`, switch on Developer mode,
+  choose "Load unpacked" and select `dist/chrome`. It asks only for the
+  `storage` permission and works offline. It is not in the Chrome Web Store.
+- **YouTube Playables.** Follows the public SDK documentation, but has not been
+  run inside YouTube or certified. The open points are listed in
+  [docs/architecture.md](docs/architecture.md#youtube-playables).
 
 ## Where things are
 
@@ -59,7 +83,7 @@ src/core/       the simulation, the sphere maths and the service contracts
 src/view/       how the world looks and moves (Phaser)
 src/scenes/     loading, and the scene that connects player, world and view
 src/game/       saving and loading, which event makes which sound
-src/ui/         title, buttons, messages and the list of wonders (DOM)
+src/ui/         buttons, messages and the book (DOM)
 src/art/        the sprite catalogue and atlas
 src/config/     palette and engine settings
 src/platforms/  web, Chrome and YouTube adapters
@@ -68,7 +92,17 @@ assets/         artwork (SVG) and the font
 ```
 
 [docs/architecture.md](docs/architecture.md) explains how the parts fit together
-and how to add a new kind of object.
+and how to add discoveries, reactions, changes, wishes and objects.
+
+## Known limitations
+
+- Needs WebGL; there is no fallback beyond a message.
+- Tested in desktop Chrome, including phone-sized touch screens emulated there.
+  Not tested on real phones, in Safari or in Firefox.
+- The objects on the planet can only be reached by mouse or touch. Keyboard and
+  screen reader support covers the interface and turning the planet.
+- One planet at a time, and progress does not sync between devices.
+- English only.
 
 ## Assets
 

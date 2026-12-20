@@ -1,6 +1,6 @@
 {
   "name": "little-planet",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "A tiny living planet to touch, water and explore.",
   "type": "module",
