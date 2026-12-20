@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 300">
+  <!-- Laid over plants/tree-round when it stands in snow. -->
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.7" stop-color="#eff1ff"/><stop offset="1" stop-color="#cfd3f5"/></linearGradient></defs>
+  <path d="M130 10C178 6 208 40 206 74C196 84 186 74 176 82C164 92 152 78 140 86C126 94 114 80 102 86C88 92 80 80 68 86C62 88 56 84 54 78C50 40 84 8 130 10Z" fill="url(#s)"/>
+  <path d="M206 80C232 92 236 124 220 138C208 136 204 124 192 126C178 126 176 112 184 102C190 94 198 90 206 80Z" fill="url(#s)" opacity=".92"/>
+  <path d="M54 82C28 94 22 124 38 142C50 140 52 128 62 128C76 126 78 112 70 102C64 94 58 92 54 82Z" fill="url(#s)" opacity=".92"/>
+</svg>

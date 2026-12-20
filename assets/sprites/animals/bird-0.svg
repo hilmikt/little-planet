@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 120">
+  <!-- Faces right. The wing is drawn separately so it can beat. -->
+  <defs><radialGradient id="f" cx="0.4" cy="0.2" r="0.95"><stop offset="0" stop-color="#bfe6ff"/><stop offset="0.6" stop-color="#79bdf0"/><stop offset="1" stop-color="#4f7fd0"/></radialGradient></defs>
+  <path d="M36 70C20 58 6 56 2 62C6 74 20 88 40 90Z" fill="#4f7fd0"/>
+  <path d="M64 112L60 119M86 112L84 119" stroke="#d9825a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M28 78C28 44 56 26 84 24C110 10 136 26 134 54C136 92 106 114 74 114C46 114 28 100 28 78Z" fill="url(#f)"/>
+  <path d="M66 100C70 72 100 60 126 70C124 98 100 112 76 113C70 112 66 108 66 100Z" fill="#fff3dc"/>
+  <path d="M130 44C140 44 148 50 148 54C144 60 136 62 130 60Z" fill="#ffb04e"/>
+  <path d="M94 30C94 14 104 6 112 8C107 13 108 20 114 30Z" fill="#4f7fd0"/>
+  <ellipse cx="102" cy="62" rx="10" ry="7" fill="#ff9f94" opacity=".7"/>
+  <g class="open"><ellipse cx="114" cy="46" rx="6.5" ry="8.5" fill="#4a3550"/><circle cx="111.53" cy="42.1" r="2.6" fill="#fff"/></g>
+  <g class="shut" display="none" fill="none" stroke="#4a3550" stroke-width="4.5" stroke-linecap="round"><path d="M106.525 46C110.75 51.2 117.25 51.2 121.475 46"/></g>
+  <path d="M56 46C62 40 70 36 78 34" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".7"/>
+</svg>

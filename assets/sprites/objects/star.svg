@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130">
+  <!-- A fallen star, still warm. -->
+  <defs><radialGradient id="a" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#fffdea"/><stop offset="0.55" stop-color="#ffe680"/><stop offset="1" stop-color="#ffab58"/></radialGradient></defs>
+  <g transform="translate(65 70)"><path d="M0.0 -44.0L13.4 -18.5L41.8 -13.6L21.8 7.1L25.9 35.6L0.0 22.9L-25.9 35.6L-21.8 7.1L-41.8 -13.6L-13.4 -18.5Z" fill="#ff9f5e" stroke="#ff9f5e" stroke-width="30" stroke-linejoin="round"/><path d="M0.0 -43.0L13.1 -18.1L40.9 -13.3L21.3 6.9L25.3 34.8L0.0 22.4L-25.3 34.8L-21.3 6.9L-40.9 -13.3L-13.1 -18.1Z" fill="url(#a)" stroke="url(#a)" stroke-width="25" stroke-linejoin="round"/></g>
+  <g transform="translate(65 72)"><ellipse cx="-11" cy="0" rx="4.500" ry="6" fill="#4a3550"/><ellipse cx="11" cy="0" rx="4.500" ry="6" fill="#4a3550"/><circle cx="-12.500" cy="-2.500" r="1.700" fill="#fff"/><circle cx="9.500" cy="-2.500" r="1.700" fill="#fff"/><path d="M-5 9C-2 12 2 12 5 9" stroke="#4a3550" stroke-width="3" stroke-linecap="round" fill="none"/><ellipse cx="-20" cy="9" rx="5" ry="3.500" fill="#ff9f94"/><ellipse cx="20" cy="9" rx="5" ry="3.500" fill="#ff9f94"/></g>
+  <path d="M42 46C46 40 50 34 54 30" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".9"/>
+</svg>

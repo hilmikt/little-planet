@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 210">
+  <!-- Laid over objects/cottage while somebody is in. -->
+  <g fill="#ffe48e"><circle cx="64" cy="160" r="11"/><circle cx="164" cy="160" r="11"/><circle cx="113" cy="172" r="7"/></g>
+  <path d="M64 149L64 171M53 160L75 160M164 149L164 171M153 160L175 160" stroke="#8a5f77" stroke-width="3.500"/>
+</svg>

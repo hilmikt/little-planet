@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 110">
+  <defs><linearGradient id="p" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a5e08a"/><stop offset="0.6" stop-color="#5fbb7c"/><stop offset="1" stop-color="#3f9f7c"/></linearGradient><linearGradient id="a" x1="0" y1="0" x2="0.5" y2="1"><stop offset="0" stop-color="#ffe3ec"/><stop offset="1" stop-color="#f08fb4"/></linearGradient></defs>
+  <ellipse cx="90" cy="83.88" rx="84" ry="25.2" fill="#2f8577"/><path d="M90 78L132 56.16C106.8 49.44 14.399999999999991 49.44 6 78C14.399999999999991 106.56 165.60000000000002 106.56 174 78C174 71.28 165.60000000000002 64.56 153.84 61.2Z" fill="url(#p)"/><path d="M81.6 78L34.559999999999995 67.92M81.6 80.52L39.6 89.76M90 83.04L123.6 93.12" stroke="#d3f5b4" stroke-width="3.36" stroke-linecap="round" opacity=".7"/>
+  <path d="M92 14C112 30 118 54 108 72C100 80 84 80 76 72C66 54 72 30 92 14Z" fill="url(#a)"/>
+  <path d="M92 24C100 38 102 58 96 74C92 78 88 76 86 72C80 56 84 38 92 24Z" fill="#fff3f6" opacity=".8"/>
+  <path d="M70 58C76 76 108 76 114 58C120 76 108 86 92 86C76 86 64 76 70 58Z" fill="#6fbf7a"/>
+</svg>

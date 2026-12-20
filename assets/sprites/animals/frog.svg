@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 160">
+  <!-- Faces right. Wears what it found on the pond. -->
+  <defs><radialGradient id="f" cx="0.4" cy="0.2" r="0.95"><stop offset="0" stop-color="#c4ee8c"/><stop offset="0.55" stop-color="#7ccb74"/><stop offset="1" stop-color="#3f9a78"/></radialGradient><radialGradient id="b" cx="0.4" cy="0.2" r="0.9"><stop offset="0" stop-color="#fffbe4"/><stop offset="1" stop-color="#e6e3a4"/></radialGradient></defs>
+  <path d="M24 150C2 132 10 92 44 86C66 84 78 108 70 132C64 150 44 156 24 150Z" fill="#4ba678"/>
+  <path d="M30 96C42 62 74 48 112 48C158 48 186 78 182 112C178 142 144 154 104 154C58 154 22 138 30 96Z" fill="url(#f)"/>
+  <path d="M92 118C110 108 160 106 178 114C176 140 146 152 112 152C96 148 88 130 92 118Z" fill="url(#b)"/>
+  <circle cx="98" cy="46" r="24" fill="url(#f)"/><circle cx="156" cy="48" r="23" fill="url(#f)"/>
+  <circle cx="101" cy="46" r="16" fill="#fffdf4"/><circle cx="158" cy="48" r="15" fill="#fffdf4"/>
+  <g class="open"><ellipse cx="105" cy="47" rx="8.5" ry="11.1" fill="#4a3550"/><circle cx="101.77" cy="41.9" r="3.4" fill="#fff"/><ellipse cx="161" cy="49" rx="8" ry="10.4" fill="#4a3550"/><circle cx="157.96" cy="44.2" r="3.2" fill="#fff"/></g>
+  <g class="shut" display="none" fill="none" stroke="#4a3550" stroke-width="5" stroke-linecap="round"><path d="M95.225 47C100.75 53.8 109.25 53.8 114.775 47"/><path d="M151.8 49C157 55.4 165 55.4 170.2 49"/></g>
+  <ellipse cx="92" cy="92" rx="12" ry="8" fill="#ffb3a6" opacity=".7"/><ellipse cx="170" cy="92" rx="9" ry="7" fill="#ffb3a6" opacity=".7"/>
+  <path d="M112 90C122 102 146 102 156 91" stroke="#3a7a66" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M50 154C38 144 44 130 60 132C78 134 84 148 78 156Z" fill="#7ccb74"/><path d="M122 157C112 148 120 138 134 140C150 142 154 152 148 158Z" fill="#8fd67c"/>
+  <path d="M48 100C56 84 66 76 78 72" stroke="#eafcc0" stroke-width="6" stroke-linecap="round" fill="none" opacity=".8"/>
+  <g transform="translate(126 26)"><g fill="#ffb0c8"><g transform="rotate(0)"><circle cx="0" cy="-9" r="7.500"/></g><g transform="rotate(72)"><circle cx="0" cy="-9" r="7.500"/></g><g transform="rotate(144)"><circle cx="0" cy="-9" r="7.500"/></g><g transform="rotate(216)"><circle cx="0" cy="-9" r="7.500"/></g><g transform="rotate(288)"><circle cx="0" cy="-9" r="7.500"/></g></g><circle r="6" fill="#ffe08a"/></g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 220">
+  <!-- Laid over objects/lantern while it is lit. -->
+  <defs><radialGradient id="a" cx="0.5" cy="0.55" r="0.6"><stop offset="0" stop-color="#fffbe0"/><stop offset="0.6" stop-color="#ffe07a"/><stop offset="1" stop-color="#ffb04e"/></radialGradient></defs>
+  <path d="M62 75C74 80 98 80 108 75L111 111C98 117 72 117 59 111Z" fill="url(#a)"/>
+  <path d="M85 84C93 94 93 106 85 108C77 106 77 94 85 84Z" fill="#fff"/>
+</svg>

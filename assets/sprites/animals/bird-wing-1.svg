@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 74 60">
+  <!-- The hinge is at the upper right. -->
+  <defs><linearGradient id="w" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9f78"/><stop offset="1" stop-color="#d8607e"/></linearGradient></defs>
+  <path d="M66 8C70 34 52 56 24 56C28 52 28 50 26 48C16 50 8 48 4 42C10 42 14 40 14 36C8 34 4 28 4 22C28 24 44 2 66 8Z" fill="url(#w)"/>
+  <path d="M58 18C50 28 38 34 26 36M56 30C50 38 42 44 34 47" stroke="#ffd9a0" stroke-width="4" stroke-linecap="round" fill="none" opacity=".8"/>
+</svg>
