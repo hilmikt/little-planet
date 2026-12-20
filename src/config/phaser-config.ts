@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 
 import { MAX_PIXEL_RATIO } from "./game-config.js";
+import type { Sharpness } from "./sharpness.js";
 
 export interface CanvasSize {
   readonly width: number;
@@ -9,8 +10,13 @@ export interface CanvasSize {
 }
 
 /** Canvas size in device pixels for the space the container takes up. */
-export function measure(container: HTMLElement): CanvasSize {
-  const pixelRatio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
+export function measure(
+  container: HTMLElement,
+  sharpness: Sharpness,
+): CanvasSize {
+  const pixelRatio = sharpness.limit(
+    Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1),
+  );
   return {
     width: Math.max(1, Math.round(container.clientWidth * pixelRatio)),
     height: Math.max(1, Math.round(container.clientHeight * pixelRatio)),
@@ -20,8 +26,9 @@ export function measure(container: HTMLElement): CanvasSize {
 
 export function createPhaserConfig(
   container: HTMLElement,
+  sharpness: Sharpness,
 ): Phaser.Types.Core.GameConfig {
-  const { width, height, pixelRatio } = measure(container);
+  const { width, height, pixelRatio } = measure(container, sharpness);
   return {
     // The planet is drawn by a shader, so there is no Canvas 2D fallback.
     type: Phaser.WEBGL,
