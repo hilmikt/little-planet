@@ -1,22 +1,51 @@
 import Phaser from "phaser";
 
-import { gameSettings } from "./game-config.js";
+import { MAX_PIXEL_RATIO } from "./game-config.js";
 
-export function createPhaserConfig(): Phaser.Types.Core.GameConfig {
+export interface CanvasSize {
+  readonly width: number;
+  readonly height: number;
+  readonly pixelRatio: number;
+}
+
+/** Canvas size in device pixels for the space the container takes up. */
+export function measure(container: HTMLElement): CanvasSize {
+  const pixelRatio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
   return {
-    type: Phaser.AUTO,
-    parent: "game-container",
-    width: gameSettings.width,
-    height: gameSettings.height,
-    backgroundColor: gameSettings.backgroundColor,
-    scene: [],
+    width: Math.max(1, Math.round(container.clientWidth * pixelRatio)),
+    height: Math.max(1, Math.round(container.clientHeight * pixelRatio)),
+    pixelRatio,
+  };
+}
+
+export function createPhaserConfig(
+  container: HTMLElement,
+): Phaser.Types.Core.GameConfig {
+  const { width, height, pixelRatio } = measure(container);
+  return {
+    // The planet is drawn by a shader, so there is no Canvas 2D fallback.
+    type: Phaser.WEBGL,
+    parent: container,
+    width,
+    height,
+    backgroundColor: "#b9b8f5",
+    banner: false,
+    disableContextMenu: true,
+    // Sound is synthesised by the platform's AudioService.
+    audio: { noAudio: true },
+    render: {
+      antialias: true,
+      mipmapFilter: "LINEAR_MIPMAP_LINEAR",
+      // Phaser assumes pixel art whenever zoom is not 1, as it is on
+      // high-density screens, and would snap our sub-pixel positions.
+      pixelArt: false,
+      roundPixels: false,
+    },
+    input: { activePointers: 2 },
     scale: {
-      mode: Phaser.Scale.RESIZE,
-      autoCenter: Phaser.Scale.CENTER_BOTH,
-      min: {
-        width: gameSettings.minWidth,
-        height: gameSettings.minHeight,
-      },
+      // Sized by hand to render at device resolution on high-density screens.
+      mode: Phaser.Scale.NONE,
+      zoom: 1 / pixelRatio,
     },
   };
 }

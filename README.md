@@ -1,68 +1,78 @@
 # Little Planet
 
-Little Planet is a small cross-platform HTML5 game being prepared for web,
-Chrome Extension, and YouTube Playables distribution. This repository contains
-the production foundation and its first playable interaction prototype.
+A tiny living planet to touch, water and explore. Turn it, poke things, carry
+things, and see what happens. There are no timers, scores or ways to lose; only
+eighteen small wonders to come across.
+
+It runs in the browser, as an offline Chrome extension, and has a build prepared
+for YouTube Playables.
 
 ## Quick start
 
-Requires Node.js and npm.
+Requires Node.js 20.19+ or 22.12+ and a browser with WebGL.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the Vite URL shown in the terminal. Drag the tiny planet horizontally, or
-tap its flower, cloud, and tree to discover their reactions. Use `Reset` to
-return to the initial in-memory state.
+Open the URL shown in the terminal (http://127.0.0.1:5173).
+
+## Controls
+
+| Action          | Mouse              | Touch   | Keyboard   |
+| --------------- | ------------------ | ------- | ---------- |
+| Interact        | Click              | Tap     |            |
+| Turn the planet | Drag ground or sky | Drag    | Arrow keys |
+| Carry something | Drag it            | Drag it |            |
+| Zoom            | Wheel              | Pinch   |            |
+| Day and night   | Click the sun      | Tap it  |            |
+| Sound           | Button, top right  | Button  | M          |
+
+Clouds, creatures and fallen fruit can be carried. The star button opens the
+list of wonders, which is also where a new planet can be started.
 
 ## Commands
 
 ```bash
-npm run typecheck    # strict TypeScript validation
-npm run test         # Vitest unit tests
-npm run lint         # ESLint
-npm run format       # Prettier
-npm run build        # web production build
-npm run build:web    # web production build in dist/web
-npm run build:chrome # Manifest V3 bundle in dist/chrome
-npm run build:youtube # intentional failure until official Playables details exist
+npm run typecheck     # strict TypeScript
+npm run test          # Vitest
+npm run lint          # ESLint
+npm run format        # Prettier
+npm run build         # same as build:web
+npm run build:web     # dist/web
+npm run build:chrome  # dist/chrome, a Manifest V3 extension
+npm run build:youtube # dist/youtube, uses the Playables SDK
 ```
 
-## Architecture
+To try the extension, build it, open `chrome://extensions`, switch on Developer
+mode, choose "Load unpacked" and select `dist/chrome`.
 
-The platform-independent contracts live in `src/core/`. The game core can use
-`StorageService`, `AudioService`, and `LifecycleService` without knowing which
-runtime is hosting it. `src/services/platform/platform-selector.ts` composes a
-`WebPlatform`, `ChromePlatform`, or `YouTubePlatform` adapter and injects it into
-the Phaser registry.
+The YouTube build follows the public SDK documentation but has not been run
+inside YouTube or certified. The open points are listed in
+[docs/architecture.md](docs/architecture.md#youtube-playables).
 
-The Chrome adapter is prepared for offline extension operation and
-`chrome.storage.local`; it is the only place that accesses the Chrome API. The
-YouTube adapter intentionally contains no invented SDK calls. See
-[`docs/architecture.md`](docs/architecture.md) for the boundary details.
+## Where things are
 
-## Current prototype
+```text
+src/core/       the simulation, the sphere maths and the service contracts
+src/view/       how the world looks and moves (Phaser)
+src/scenes/     loading, and the scene that connects player, world and view
+src/game/       saving and loading, which event makes which sound
+src/ui/         title, buttons, messages and the list of wonders (DOM)
+src/art/        the sprite catalogue and atlas
+src/config/     palette and engine settings
+src/platforms/  web, Chrome and YouTube adapters
+src/services/   storage, audio and lifecycle implementations
+assets/         artwork (SVG) and the font
+```
 
-`MainScene` hosts a lightweight procedural planet view: its colorful surface,
-flower, cloud, tree, glow, and particles are rendered with Phaser graphics—no
-large image assets are required. The pure `InteractionSystem` dispatches the
-three object interactions, while `PlanetView` is responsible only for input and
-visual feedback. Prototype state stays in memory: flower growth saturates over
-repeated taps, cloud rain encourages the flower, and the tree gently sways.
+[docs/architecture.md](docs/architecture.md) explains how the parts fit together
+and how to add a new kind of object.
 
-## Where future work belongs
+## Assets
 
-- Add gameplay state and rules to `src/core/`.
-- Add small gameplay systems under `src/core/systems/` and domain entities under
-  `src/core/entities/` as they become necessary.
-- Use `src/scenes/` for Phaser orchestration and presentation.
-- Put reusable platform services under `src/services/` and runtime-specific
-  implementations under `src/platforms/`.
-- Put lightweight source assets under `assets/` (`sprites/`, `audio/`, `fonts/`,
-  and `backgrounds/`). Large generated assets should not be committed casually.
-
-This remains a deliberately small prototype: no progression, animals, houses,
-weather simulation, inventory, backend, analytics, authentication, or external
-APIs are included.
+All artwork is original SVG made for this game and all sound is synthesised at
+run time. The only third-party asset is the Quicksand font, under the
+[SIL Open Font License](assets/fonts/quicksand-LICENSE.txt). Nothing is loaded
+from the network, except the SDK script in the YouTube build.

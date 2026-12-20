@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 170">
+  <!-- Faces right. Small flowers have taken root in its spines. -->
+  <defs>
+    <radialGradient id="s" cx=".38" cy=".2" r=".95"><stop offset="0" stop-color="#b98a86"/><stop offset=".55" stop-color="#8a5f77"/><stop offset="1" stop-color="#5d4269"/></radialGradient>
+    <radialGradient id="f" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#fff3df"/><stop offset=".7" stop-color="#ffdfc0"/><stop offset="1" stop-color="#e6b49f"/></radialGradient>
+  </defs>
+  <ellipse cx="70" cy="158" rx="17" ry="10" fill="#c98f86"/><ellipse cx="146" cy="159" rx="16" ry="9" fill="#d9a292"/>
+  <path d="M12 118L4 98L20 94L16 72L34 72L36 50L54 54L62 34L78 42L92 22L104 38L122 24L130 42L148 36L152 54L168 58L166 76C176 96 170 130 150 152L40 156C24 150 14 138 12 118Z" fill="url(#s)"/>
+  <g stroke="#e0b3a0" stroke-width="5" stroke-linecap="round" opacity=".75"><path d="M44 84L38 74M66 66L62 55M92 56L90 44M60 104L52 96M86 88L81 77M112 74L110 62M40 124L31 118M74 124L66 116M104 108L98 98"/></g>
+  <path d="M112 112C114 84 136 70 160 76C180 82 190 100 204 112C212 120 208 132 196 136C188 154 160 162 134 158C116 154 110 136 112 112Z" fill="url(#f)"/>
+  <path d="M120 84C116 70 130 62 140 72C142 80 134 90 126 90Z" fill="#f2c0a8"/>
+  <ellipse cx="206" cy="118" rx="9" ry="8" fill="#4a3550"/><circle cx="203" cy="115" r="2.500" fill="#fff" opacity=".9"/>
+  <ellipse cx="148" cy="130" rx="12" ry="8" fill="#ff9f94" opacity=".7"/>
+  <g class="open"><ellipse cx="166" cy="108" rx="7.500" ry="9.500" fill="#4a3550"/><circle cx="163" cy="104" r="3" fill="#fff"/></g>
+  <g class="shut" display="none"><path d="M157 109C162 115 170 115 175 109" fill="none" stroke="#4a3550" stroke-width="5" stroke-linecap="round"/></g>
+  <path d="M196 130C190 138 182 140 176 138" stroke="#a86a6c" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <g transform="translate(74 40)"><g fill="#fff8f0"><circle cx="0" cy="-10" r="8"/><circle cx="10" cy="-2" r="8"/><circle cx="6" cy="9" r="8"/><circle cx="-6" cy="9" r="8"/><circle cx="-10" cy="-2" r="8"/></g><circle r="6.500" fill="#ffc64a"/></g>
+  <g transform="translate(122 36) scale(.72)"><g fill="#ffb0c2"><circle cx="0" cy="-10" r="8"/><circle cx="10" cy="-2" r="8"/><circle cx="6" cy="9" r="8"/><circle cx="-6" cy="9" r="8"/><circle cx="-10" cy="-2" r="8"/></g><circle r="6.500" fill="#ffe08a"/></g>
+</svg>

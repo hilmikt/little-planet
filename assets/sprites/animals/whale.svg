@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 290 190">
+  <!-- Faces right, drawn down to the waterline. An islet rides on its back. -->
+  <defs>
+    <linearGradient id="b" x1="0" y1="0" x2=".5" y2="1"><stop offset="0" stop-color="#8fa5f2"/><stop offset=".5" stop-color="#6c7fdc"/><stop offset="1" stop-color="#5563c0"/></linearGradient>
+    <linearGradient id="v" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4ea"/><stop offset="1" stop-color="#d5d6f2"/></linearGradient>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bfe784"/><stop offset="1" stop-color="#55a862"/></linearGradient>
+  </defs>
+  <path d="M38 182C30 160 36 138 44 122C24 114 8 98 6 76C22 74 38 80 46 92C50 76 60 64 76 60C82 82 76 104 66 118C84 124 100 140 110 182Z" fill="#6a7bd8"/>
+  <path d="M36 182C34 148 50 122 78 116C92 78 134 58 180 58C238 58 278 96 280 144C280 160 278 174 274 182Z" fill="url(#b)"/>
+  <path d="M150 182C176 172 236 158 279 152C279 164 277 174 274 182Z" fill="url(#v)"/>
+  <path d="M190 182L196 172M214 182L219 167M238 182L242 162" stroke="#b5b8e2" stroke-width="4" stroke-linecap="round"/>
+  <ellipse cx="216" cy="142" rx="13" ry="8" fill="#ffa7a8" opacity=".65"/>
+  <g class="open"><ellipse cx="236" cy="122" rx="8" ry="10" fill="#332a52"/><circle cx="233" cy="118" r="3.200" fill="#fff"/></g>
+  <g class="shut" display="none"><path d="M226 123C231 129 241 129 246 123" fill="none" stroke="#332a52" stroke-width="5" stroke-linecap="round"/></g>
+  <path d="M120 88C136 76 156 70 176 70" stroke="#cdd6ff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".8"/>
+  <path d="M124 74C128 54 148 46 166 46C184 46 200 50 204 62C186 70 146 78 124 74Z" fill="url(#g)"/>
+  <path d="M160 48C162 36 160 28 162 18" stroke="#95694f" stroke-width="6" stroke-linecap="round"/>
+  <ellipse cx="163" cy="16" rx="17" ry="15" fill="#7cc465"/><ellipse cx="158" cy="11" rx="8" ry="6" fill="#c4ea82"/>
+  <g fill="#ffb0c2"><circle cx="186" cy="50" r="5"/><circle cx="142" cy="56" r="4"/></g>
+</svg>

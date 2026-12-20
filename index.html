@@ -6,11 +6,78 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#0b1020" />
+    <meta name="theme-color" content="#8fb4f2" />
+    <meta
+      name="description"
+      content="A tiny living planet to touch, water and explore."
+    />
     <title>Little Planet</title>
+    <link rel="icon" type="image/png" href="./icons/icon-48.png" />
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        overscroll-behavior: none;
+        background: linear-gradient(#8fb4f2, #b9b8f5 34%, #e8c6ec 67%, #ffdcc8);
+      }
+      #game {
+        position: fixed;
+        inset: 0;
+        touch-action: none;
+      }
+      #game canvas {
+        display: block;
+        opacity: 0;
+        transition: opacity 500ms;
+      }
+      .is-ready #game canvas {
+        opacity: 1;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        text-align: center;
+        font:
+          600 18px/1.4 ui-rounded,
+          "Segoe UI",
+          sans-serif;
+        color: #4b3f72;
+        transition: opacity 400ms;
+        pointer-events: none;
+      }
+      #loading i {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: radial-gradient(
+          circle at 34% 28%,
+          #c9ec86,
+          #7cc465 55%,
+          #4d93b8
+        );
+        animation: breathe 1.2s ease-in-out infinite alternate;
+      }
+      .is-ready #loading {
+        opacity: 0;
+      }
+      @keyframes breathe {
+        to {
+          transform: scale(1.18);
+        }
+      }
+    </style>
   </head>
   <body>
-    <main id="game-container" aria-label="Little Planet game"></main>
-    <script type="module" src="/src/main.ts"></script>
+    <main
+      id="game"
+      aria-label="A little planet. Touch things to interact."
+    ></main>
+    <div id="loading"><i></i></div>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

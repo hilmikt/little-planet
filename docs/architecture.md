@@ -1,67 +1,84 @@
 # Little Planet architecture
 
-Little Planet has one platform-independent game core and thin platform adapters.
-The core owns game state and future gameplay systems. It communicates with the
-outside world through small service interfaces for storage, audio, and lifecycle.
-
 ```text
-                    +----------------------+
-                    |   Phaser game shell   |
-                    | Boot -> Preload -> Main|
-                    +-----------+----------+
-                                |
-                    +-----------v----------+
-                    |   PlatformAdapter   |
-                    | storage / audio /    |
-                    | lifecycle / caps    |
-                    +--+---------+------+--+
-                       |         |      |
-                 +-----v--+ +----v--+ +-v--------+
-                 | Web    | |Chrome | |YouTube   |
-                 | local/ | |storage| |placeholder|
-                 | memory | |       | |          |
-                 +--------+ +-------+ +----------+
+ player ──▶ MainScene ──▶ World (tap, lift, carryTo, drop, touchGround, tick)
+                │             │
+                │             ▼ WorldEvents ("grew", "bonked", "rain-started"…)
+                ├──▶ PlanetStage   moves and animates
+                ├──▶ playCue       makes the sound
+                └──▶ Hud           announces discoveries
 ```
 
-## Boundaries
+`World` is plain TypeScript. It knows nothing of Phaser, sound, screens or
+platforms, so all rules can be tested without a browser. Everything the player
+sees or hears is a reaction to the state of the world or to its events.
 
-- `src/core/` contains state and service contracts. It must remain free of
-  `chrome.*`, Playables SDK calls, browser storage, network, and platform UI.
-- `src/platforms/` contains implementations for each delivery environment.
-- `src/services/platform/platform-selector.ts` is the composition root for
-  choosing an adapter. The game receives the selected adapter through Phaser's
-  registry; there are no global service singletons.
-- `src/scenes/` contains the Phaser presentation shell. Future gameplay systems
-  should be added under `src/core/systems/` and called from scenes through
-  injected services.
-- `src/ui/planet-view.ts` owns Phaser-only procedural rendering, particles, and
-  pointer/touch binding. It consumes state and interaction effects but contains
-  no gameplay rules or platform APIs.
+## The world
 
-## First interaction prototype
+- Positions are unit vectors on a sphere; distances are angles in radians.
+- `terrain.ts` has one height function. The simulation uses it to decide where
+  things can walk, and the planet shader draws the coastline from the same
+  values, so the two cannot disagree.
+- Each kind of entity has a `Behavior`: what happens when it is tapped, as time
+  passes, when it is watered, and when it is picked up and dropped. Things
+  affect each other only through `World`, for example `world.water(...)`.
+- `LIMITS` keeps the garden from growing without end.
 
-`InteractionSystem` is a small, pure dispatch layer around three
-`InteractiveEntity` definitions: flower, cloud, and tree. It produces immutable
-next state plus semantic effects (`flower-bloom`, `cloud-rain`, and so on).
-`MainScene` passes those effects to `PlanetView`, which chooses the matching
-Phaser animation. Horizontal drag updates a bounded `planetRotation` value in
-the same platform-independent game state.
+### Adding a new kind of object
 
-## Targets
+1. Describe it in `core/world/entities.ts`.
+2. Write a `Behavior` and register it in `core/world/behaviors/index.ts`.
+3. Put its SVG under `assets/sprites/` and give it a height in
+   `art/sprites.ts`.
+4. Write an `EntityView` and create it in `PlanetStage.createView`.
+5. Teach `core/world/save.ts` to restore it, and place it in `new-world.ts`.
 
-- `build:web` produces the normal Vite game in `dist/web`.
-- `build:chrome` produces the same game plus a Manifest V3 service worker and
-  manifest in `dist/chrome`. Chrome persistence is accessed only by
-  `ChromeStorage`.
-- `build:youtube` currently fails clearly. YouTube Playables SDK and packaging
-  requirements are not assumed or emulated. Once the official environment is
-  available, implement its lifecycle, storage, audio, and packaging adapter
-  under `src/platforms/youtube/` without changing `src/core/`.
+The compiler points out most of these steps once the entity type exists. A new
+species of something that already exists only needs steps 1, 3 and 5.
 
-## State and persistence
+## The view
 
-`GameState` is versioned and serializable at the boundary. It now includes
-flower growth/rain state, cloud and tree interaction state, and planet rotation.
-The first interaction prototype intentionally keeps that state in memory;
-storage adapters remain available for a later explicit persistence pass. Those
-adapter choices stay invisible to core code.
+- `PlanetCamera` projects the sphere to the screen and back. Yaw is free; pitch
+  is limited so that the land is always in reach.
+- The planet's surface is one shader. Everything on it is a sprite inside a
+  container whose unit is one planet radius. `roundPixels` must therefore stay
+  off: rounding would move parts by a whole radius.
+- Movement comes from `Spring`s, which gives squash, stretch and overshoot
+  without hand-made timelines.
+- The canvas is sized in device pixels, up to 2x.
+
+## Saving
+
+`save.ts` turns a world into plain data with a version number, and back. Damaged
+entities are dropped one at a time; if too little is left, or the version does
+not match, the player gets a new planet. The game saves every few seconds when
+something has changed, and when it is paused. When the format changes, raise
+`SAVE_VERSION` and convert older data in `restorePlanet`.
+
+## Platforms
+
+`PlatformAdapter` bundles storage, audio and lifecycle. Vite's mode picks the
+adapter at build time. Nothing in `src/core` refers to a platform.
+
+|         | Web                         | Chrome extension       | YouTube Playables       |
+| ------- | --------------------------- | ---------------------- | ----------------------- |
+| Storage | `localStorage`, else memory | `chrome.storage.local` | `ytgame.game.saveData`  |
+| Pause   | page hidden                 | page hidden            | `ytgame.system.onPause` |
+| Sound   | own button                  | own button             | YouTube's button        |
+| Opens   | any static host, any folder | in a tab, offline      | inside YouTube          |
+
+### YouTube Playables
+
+Written against the
+[official documentation](https://developers.google.com/youtube/gaming/playables).
+Outside YouTube the build plays normally but keeps nothing. **It has not been run
+inside YouTube and is not certified.** Before submitting:
+
+- **Page Visibility API.** The requirements forbid using it. Our adapter does
+  not, but Phaser installs its own visibility listener, which has to be removed
+  or patched out.
+- **No content left.** Games must signal when the player has seen everything.
+  The list of wonders says so, but whether that is sufficient is YouTube's call.
+- **Unread requirements.** The accessibility, localisation, monetisation, privacy
+  and trust and safety pages have not been checked against this game.
+- Test with YouTube's own test suite, on real phones.

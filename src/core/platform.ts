@@ -4,17 +4,12 @@ import type { StorageService } from "./services/storage-service.js";
 
 export type PlatformId = "web" | "chrome" | "youtube";
 
-export interface PlatformCapabilities {
-  readonly persistentStorage: boolean;
-  readonly offline: boolean;
-  readonly audio: boolean;
-  readonly orientationLock: boolean;
-}
-
+/** Everything the game needs from wherever it happens to be running. */
 export interface PlatformAdapter {
   readonly id: PlatformId;
   readonly storage: StorageService;
   readonly audio: AudioService;
   readonly lifecycle: LifecycleService;
-  readonly capabilities: PlatformCapabilities;
+  /** False where the host has its own mute control and expects us not to. */
+  readonly soundToggle: boolean;
 }

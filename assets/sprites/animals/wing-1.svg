@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 70 100">
+  <!-- Right-hand wings; the hinge is the left edge. -->
+  <defs><linearGradient id="a" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ffc2d4"/><stop offset="1" stop-color="#e06aa6"/></linearGradient></defs>
+  <path d="M2 54C10 22 34 2 56 6C74 12 66 46 44 56C28 62 12 60 2 54Z" fill="url(#a)"/>
+  <path d="M2 54C18 54 42 56 48 72C50 88 36 98 24 92C12 84 4 70 2 54Z" fill="#e06aa6"/>
+  <g fill="#fff8ea" opacity=".9"><circle cx="52" cy="20" r="5"/><circle cx="43" cy="33" r="3.500"/><circle cx="33" cy="80" r="4"/></g>
+</svg>

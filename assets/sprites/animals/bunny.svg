@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 190 220">
+  <!-- Faces right. A clover grows between its ears. -->
+  <defs>
+    <radialGradient id="f" cx=".4" cy=".25" r=".9"><stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#ffeeda"/><stop offset="1" stop-color="#e9c3b8"/></radialGradient>
+    <linearGradient id="e" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3ad"/><stop offset="1" stop-color="#ffd3c2"/></linearGradient>
+  </defs>
+  <circle cx="26" cy="172" r="20" fill="#fffdf8"/>
+  <path d="M88 84C66 62 50 34 60 14C68 0 84 10 92 30C98 46 102 64 102 82Z" fill="#f0cfc0"/>
+  <path d="M28 170C28 130 60 108 94 108C134 108 158 136 156 172C154 206 132 216 94 216C52 216 28 204 28 170Z" fill="url(#f)"/>
+  <ellipse cx="64" cy="208" rx="32" ry="11" fill="#fff6ea"/>
+  <ellipse cx="134" cy="209" rx="22" ry="10" fill="#fff6ea"/>
+  <path d="M112 84C106 56 112 22 128 10C144 2 154 20 150 44C146 64 140 76 134 88Z" fill="url(#f)"/>
+  <path d="M120 78C117 56 121 32 130 24C139 20 142 34 139 50C136 64 132 72 129 80Z" fill="url(#e)"/>
+  <path d="M52 116C52 84 80 68 112 68C148 68 174 88 174 118C174 146 150 160 114 160C76 160 52 146 52 116Z" fill="url(#f)"/>
+  <ellipse cx="76" cy="132" rx="13" ry="9" fill="#ffb3a6" opacity=".75"/>
+  <ellipse cx="160" cy="132" rx="11" ry="9" fill="#ffb3a6" opacity=".75"/>
+  <g class="open"><ellipse cx="96" cy="114" rx="8" ry="10.500" fill="#4a3550"/><ellipse cx="148" cy="114" rx="7.500" ry="10.500" fill="#4a3550"/><circle cx="93" cy="109" r="3.200" fill="#fff"/><circle cx="145" cy="109" r="3" fill="#fff"/></g>
+  <g class="shut" display="none" fill="none" stroke="#4a3550" stroke-width="5" stroke-linecap="round"><path d="M87 115C92 121 100 121 105 115"/><path d="M140 115C145 121 152 121 156 115"/></g>
+  <path d="M118 124C120 121 128 121 130 124C130 129 126 131 124 131C122 131 118 129 118 124Z" fill="#f0808c"/>
+  <path d="M124 131C124 138 116 140 113 136M124 131C124 138 132 140 135 136" stroke="#8c5a68" stroke-width="3.500" fill="none" stroke-linecap="round"/>
+  <path d="M92 72C92 64 92 58 94 52" stroke="#5fae58" stroke-width="4.500" stroke-linecap="round" fill="none"/>
+  <g fill="#86cf6a"><circle cx="86" cy="50" r="8.500"/><circle cx="101" cy="49" r="8.500"/><circle cx="93" cy="39" r="8.500"/></g>
+  <circle cx="91" cy="38" r="3.500" fill="#c6ee92"/>
+</svg>

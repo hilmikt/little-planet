@@ -1,28 +1,27 @@
 import type { StorageService } from "../../core/services/storage-service.js";
 
+/** Methods are async so that a full or blocked storage rejects, not throws. */
 export class LocalStorageStorage implements StorageService {
   public constructor(private readonly storage: Storage) {}
 
-  save<T>(key: string, value: T): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/require-await
+  public async save<T>(key: string, value: T): Promise<void> {
     this.storage.setItem(key, JSON.stringify(value));
-    return Promise.resolve();
   }
 
-  load<T>(key: string): Promise<T | null> {
+  // eslint-disable-next-line @typescript-eslint/require-await
+  public async load<T>(key: string): Promise<T | null> {
     const serialized = this.storage.getItem(key);
-    if (serialized === null) {
-      return Promise.resolve(null);
-    }
-
+    if (serialized === null) return null;
     try {
-      return Promise.resolve(JSON.parse(serialized) as T);
+      return JSON.parse(serialized) as T;
     } catch {
-      return Promise.resolve(null);
+      return null;
     }
   }
 
-  remove(key: string): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/require-await
+  public async remove(key: string): Promise<void> {
     this.storage.removeItem(key);
-    return Promise.resolve();
   }
 }

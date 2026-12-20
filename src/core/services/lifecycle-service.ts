@@ -1,8 +1,10 @@
 export type LifecycleListener = () => void;
 
 export interface LifecycleService {
-  start(): Promise<void>;
-  stop(): Promise<void>;
-  onPause(listener: LifecycleListener): () => void;
-  onResume(listener: LifecycleListener): () => void;
+  /** Something is on screen, even if it is only the loading state. */
+  firstFrameReady(): void;
+  /** The player can interact. */
+  gameReady(): void;
+  onPause(listener: LifecycleListener): void;
+  onResume(listener: LifecycleListener): void;
 }

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 268 130">
+  <defs>
+    <linearGradient id="a" x1="0" y1="0" x2="0" y2="130" gradientUnits="userSpaceOnUse"><stop offset=".1" stop-color="#fdeef0"/><stop offset=".6" stop-color="#efdfee"/><stop offset="1" stop-color="#c3b8ea"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="130" gradientUnits="userSpaceOnUse"><stop offset=".3" stop-color="#fff"/><stop offset=".86" stop-color="#000"/></linearGradient>
+    <mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="268" height="130"><rect width="268" height="130" fill="url(#b)"/></mask>
+  </defs>
+  <g fill="url(#a)"><circle cx="54" cy="88" r="38"/><circle cx="104" cy="72" r="48"/><circle cx="160" cy="52" r="48"/><circle cx="212" cy="84" r="42"/><rect x="16" y="78" width="238" height="50" rx="25.0"/></g>
+  <g mask="url(#m)"><g fill="#fffdf9"><circle cx="48.7" cy="82.7" r="28.9"/><circle cx="97.3" cy="65.3" r="36.5"/><circle cx="153.3" cy="45.3" r="36.5"/><circle cx="206.1" cy="78.1" r="31.9"/></g></g>
+</svg>

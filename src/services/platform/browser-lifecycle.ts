@@ -3,47 +3,26 @@ import type {
   LifecycleService,
 } from "../../core/services/lifecycle-service.js";
 
+/** Pauses when the page is hidden and resumes when it is shown again. */
 export class BrowserLifecycle implements LifecycleService {
-  private readonly pauseListeners = new Set<LifecycleListener>();
-  private readonly resumeListeners = new Set<LifecycleListener>();
-  private started = false;
+  public firstFrameReady(): void {}
+  public gameReady(): void {}
 
-  private readonly handleVisibilityChange = (): void => {
-    const listeners = document.hidden
-      ? this.pauseListeners
-      : this.resumeListeners;
-    listeners.forEach((listener) => listener());
-  };
-
-  start(): Promise<void> {
-    if (!this.started && typeof document !== "undefined") {
-      document.addEventListener(
-        "visibilitychange",
-        this.handleVisibilityChange,
-      );
-      this.started = true;
-    }
-    return Promise.resolve();
+  public onPause(listener: LifecycleListener): void {
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) listener();
+    });
+    // Some browsers close a page without ever reporting it as hidden.
+    window.addEventListener("pagehide", () => listener());
   }
 
-  stop(): Promise<void> {
-    if (this.started && typeof document !== "undefined") {
-      document.removeEventListener(
-        "visibilitychange",
-        this.handleVisibilityChange,
-      );
-      this.started = false;
-    }
-    return Promise.resolve();
-  }
-
-  onPause(listener: LifecycleListener): () => void {
-    this.pauseListeners.add(listener);
-    return () => this.pauseListeners.delete(listener);
-  }
-
-  onResume(listener: LifecycleListener): () => void {
-    this.resumeListeners.add(listener);
-    return () => this.resumeListeners.delete(listener);
+  public onResume(listener: LifecycleListener): void {
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) listener();
+    });
+    // Coming back through the browser history restores the page as it was.
+    window.addEventListener("pageshow", ({ persisted }) => {
+      if (persisted) listener();
+    });
   }
 }
