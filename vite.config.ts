@@ -20,6 +20,35 @@ const youtubeSdk: Plugin = {
   ],
 };
 
+/**
+ * Playables may only pause when the SDK says so and must not use the Page
+ * Visibility API, which Phaser listens to on its own. This leaves that call out
+ * and fails the build if anything like it is still there.
+ */
+const youtubePausesOnly: Plugin = {
+  name: "youtube-no-page-visibility",
+  enforce: "pre",
+  transform(code, id) {
+    if (!/phaser\/dist\/phaser(\.esm)?\.js$/.test(id)) return null;
+    const call = "VisibilityHandler(this);";
+    if (code.split(call).length !== 2) {
+      this.error("Phaser changed: cannot find its visibility handler.");
+    }
+    return {
+      code: code.replace(call, "").replace(/'visibilitychange'/g, "''"),
+      map: null,
+    };
+  },
+  generateBundle(_, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (file.type !== "chunk") continue;
+      if (file.code.includes("visibilitychange")) {
+        this.error(`${file.fileName} still uses the Page Visibility API.`);
+      }
+    }
+  },
+};
+
 const chromeManifest: Plugin = {
   name: "chrome-manifest",
   writeBundle: () =>
@@ -35,7 +64,7 @@ export default defineConfig(({ mode }) => {
     // Relative paths work from any folder, inside an extension, and on YouTube.
     base: "./",
     plugins: [
-      ...(target === "youtube" ? [youtubeSdk] : []),
+      ...(target === "youtube" ? [youtubeSdk, youtubePausesOnly] : []),
       ...(target === "chrome" ? [chromeManifest] : []),
     ],
     server: { host: "127.0.0.1", port: 5173 },
