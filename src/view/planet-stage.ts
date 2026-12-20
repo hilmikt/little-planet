@@ -1,22 +1,21 @@
 import Phaser from "phaser";
 
 import { ATLAS } from "../art/atlas.js";
+import { heightOf } from "../art/sprites.js";
 import { palette } from "../config/palette.js";
 import { PlanetCamera } from "../core/math/planet-camera.js";
 import { angleBetween, offset, type Vec3 } from "../core/math/vec3.js";
 import type { Entity } from "../core/world/entities.js";
 import type { WorldEvent } from "../core/world/events.js";
-import { isWater } from "../core/world/terrain.js";
 import type { World } from "../core/world/world.js";
-import {
-  ButterflyView,
-  CloudView,
-  CreatureView,
-  WhaleView,
-} from "./creature-views.js";
+import { COLD_REACH } from "../core/world/biomes.js";
+import { CloudView } from "./cloud-view.js";
+import { CreatureView, WhaleView } from "./creature-views.js";
 import { Decor } from "./decor.js";
 import { Depth } from "./depth.js";
 import type { EntityView, Frame } from "./entity-view.js";
+import { BirdView, ButterflyView } from "./flier-views.js";
+import { BoulderView, KeepsakeView } from "./object-views.js";
 import { Particles } from "./particles.js";
 import {
   FlowerView,
@@ -27,11 +26,13 @@ import {
 import { PlanetSurface } from "./planet-surface.js";
 import { Sky } from "./sky.js";
 import { Spring } from "./spring.js";
+import { Wonders } from "./wonders.js";
 
 export type Touched =
   | { readonly kind: "entity"; readonly id: number }
   | { readonly kind: "ground"; readonly at: Vec3 }
   | { readonly kind: "light" }
+  | { readonly kind: "moonlet" }
   | { readonly kind: "sky" };
 
 const DUSK_SECONDS = 2.6;
@@ -46,6 +47,11 @@ export class PlanetStage {
   private readonly decor: Decor;
   private readonly halo: Phaser.GameObjects.Image;
   private readonly particles: Particles;
+  private readonly wonders: Wonders;
+  private readonly bolt: Phaser.GameObjects.Image;
+  private boltLife = 0;
+  private frost = 0;
+  private seaLight = 0;
   private readonly views = new Map<number, EntityView>();
   /** The planet swells into view when it appears. */
   private readonly entrance = new Spring(0.4, 1, 42, 8);
@@ -76,8 +82,20 @@ export class PlanetStage {
       dt: 0,
       time: 0,
       night: 0,
+      calm: false,
+      snowAt: (pos) => {
+        if (this.frost < 0.02) return 0;
+        const line = Math.cos(this.frost * COLD_REACH);
+        return Math.max(0, Math.min(1, (pos.y - line) / 0.03));
+      },
     };
     this.decor = new Decor(this.frame);
+    this.wonders = new Wonders(this.frame);
+    this.bolt = scene.add
+      .image(0, 0, ATLAS, "environment/bolt")
+      .setOrigin(0.5, 0)
+      .setDepth(Depth.Particles)
+      .setVisible(false);
   }
 
   /** Sizes everything from the canvas; there are no fixed coordinates. */
@@ -90,6 +108,12 @@ export class PlanetStage {
     this.homeY = height * (portrait ? 0.52 : 0.55);
     this.pixelRatio = pixelRatio;
     this.sky.layout(width, height, this.baseRadius);
+    this.wonders.layout(width);
+  }
+
+  /** Less movement, for players who prefer it. */
+  public set calm(calm: boolean) {
+    this.frame.calm = calm;
   }
 
   /** Replaces whatever is on stage with a (new or restored) world. */
@@ -100,6 +124,11 @@ export class PlanetStage {
     this.sky.hideRainbow();
     this.frame.night = world.night ? 1 : 0;
     this.lush = vitality(world);
+    this.frost = world.frost;
+    this.seaLight = world.changes.has("sea-light") ? 1 : 0;
+    this.surface.setTerrain(world.terrain);
+    this.decor.plant(world.terrain);
+    this.wonders.settle(world.changes);
     this.syncViews(world);
     for (const view of this.views.values()) view.settle();
     if (arriving) this.entrance.value = 0.4;
@@ -126,7 +155,7 @@ export class PlanetStage {
   public beckon(world: World): void {
     const inView = [...world.values()].filter(
       ({ id, kind }) =>
-        (kind === "cloud" || kind === "flower" || kind === "creature") &&
+        (kind === "cloud" || kind === "flower" || kind === "boulder") &&
         (this.views.get(id)?.at.facing ?? -1) > 0.35,
     );
     const chosen = inView[Math.floor(Math.random() * inView.length)];
@@ -144,13 +173,17 @@ export class PlanetStage {
     frame.night = world.night
       ? Math.min(1, frame.night + dusk)
       : Math.max(0, frame.night - dusk);
-    this.lush += (vitality(world) - this.lush) * Math.min(1, dt * 0.6);
+    const ease = Math.min(1, dt * 0.6);
+    this.lush += (vitality(world) - this.lush) * ease;
+    this.frost += (world.frost - this.frost) * ease;
+    const glowing = world.changes.has("sea-light") ? 1 : 0;
+    this.seaLight += (glowing - this.seaLight) * ease;
 
     camera.radius =
       this.baseRadius * this.entrance.step(dt) * this.zoom.step(dt);
     camera.centerX = this.homeX;
-    camera.centerY =
-      this.homeY + Math.sin(frame.time * 0.75) * this.baseRadius * 0.014;
+    const bob = frame.calm ? 0 : Math.sin(frame.time * 0.75) * 0.014;
+    camera.centerY = this.homeY + bob * this.baseRadius;
     this.sky.update(dt, frame.time, frame.night, camera.yaw, {
       x: camera.centerX,
       y: camera.centerY,
@@ -162,14 +195,11 @@ export class PlanetStage {
       .setDisplaySize(haloSize, haloSize)
       .setAlpha(0.62 - frame.night * 0.34);
 
-    this.surface.update(
-      dt,
-      frame.time,
-      camera,
-      frame.night,
-      this.lush,
-      world.all("cloud"),
-    );
+    const { lush, frost, seaLight } = this;
+    this.surface.update(frame, { lush, frost, seaLight }, world.all("cloud"));
+    this.wonders.update(world.changes);
+    this.boltLife = Math.max(0, this.boltLife - dt);
+    this.bolt.setVisible(this.boltLife > 0).setAlpha(this.boltLife * 4);
     this.decor.update(this.lush);
     this.syncViews(world);
     for (const entity of world.values()) {
@@ -188,6 +218,21 @@ export class PlanetStage {
         return;
       case "rainbow":
         this.sky.showRainbow();
+        return;
+      case "thunder":
+        this.strike(event.at);
+        return;
+      case "moon-touched":
+        this.wonders.pokeMoon();
+        for (const ocean of world.all("whale")) {
+          this.surface.addRipple(ocean.pos, 2.4);
+        }
+        return;
+      case "changed":
+        this.rejoice();
+        return;
+      case "star-faded":
+        this.scatterStar(event.at);
         return;
       case "day-changed":
         this.sky.poke();
@@ -211,6 +256,7 @@ export class PlanetStage {
         return;
       }
       case "discovered":
+      case "wish-granted":
         return;
       default:
         this.forward(event.id, event, world);
@@ -231,6 +277,13 @@ export class PlanetStage {
       if (score < 1 && (best === null || score < best.score)) {
         best = { id: entity.id, score };
       }
+    }
+    const moon = this.wonders.moonCircle();
+    if (
+      moon !== null &&
+      Math.hypot(x - moon.x, y - moon.y) < Math.max(moon.radius, fingertip)
+    ) {
+      return { kind: "moonlet" };
     }
     if (best !== null) return { kind: "entity", id: best.id };
     if (camera.contains(x, y)) return { kind: "ground", at: camera.pick(x, y) };
@@ -282,10 +335,71 @@ export class PlanetStage {
           return new WhaleView(frame);
         case "butterfly":
           return new ButterflyView(frame, entity);
+        case "bird":
+          return new BirdView(frame, entity);
+        case "boulder":
+          return new BoulderView(frame);
+        case "keepsake":
+          return new KeepsakeView(frame, entity);
       }
     };
     // Each view is only ever handed the entity it was made for.
     return build() as EntityView;
+  }
+
+  private strike(at: Vec3): void {
+    if (this.frame.calm) return;
+    const { x, y, facing } = this.camera.project(at, 0.66);
+    this.surface.lightUp();
+    if (facing < -0.1) return;
+    this.boltLife = 0.42;
+    const height = heightOf("environment/bolt") * this.camera.radius;
+    this.bolt.setPosition(x, y).setScale(height / this.bolt.frame.height);
+  }
+
+  /** Petals burst from all around the horizon when the planet changes. */
+  private rejoice(): void {
+    const { camera, particles, frame } = this;
+    this.entrance.kick(frame.calm ? 0 : 0.5);
+    const tints = Object.values(palette.accents.petals);
+    for (let i = 0; i < 26; i += 1) {
+      const angle = (i / 26) * Math.PI * 2;
+      particles.burst(
+        camera.centerX + Math.sin(angle) * camera.radius,
+        camera.centerY - Math.cos(angle) * camera.radius,
+        {
+          sprite: i % 3 === 0 ? "environment/star" : "environment/petal",
+          count: 2,
+          angle,
+          spread: 0.5,
+          speed: [0.4, 0.95],
+          life: [1.2, 2.2],
+          drag: 1.6,
+          gravity: 0.12,
+          flutter: 0.14,
+          spin: 4,
+          size: [0.7, 1.2],
+          tint: tints[i % tints.length] ?? 0xffffff,
+        },
+      );
+    }
+  }
+
+  private scatterStar(at: Vec3): void {
+    this.surface.addRipple(at, 2.2);
+    const { x, y, angle } = this.camera.project(at);
+    this.particles.burst(x, y, {
+      sprite: "environment/star",
+      count: 18,
+      angle,
+      spread: 1.3,
+      speed: [0.2, 0.9],
+      life: [0.8, 1.6],
+      drag: 1.8,
+      flutter: 0.1,
+      tint: palette.accents.sparkle,
+      spin: 3,
+    });
   }
 
   private touchSurface(
@@ -335,7 +449,7 @@ export class PlanetStage {
   private drizzle(dt: number, world: World): void {
     for (const cloud of world.all("cloud")) {
       if (cloud.rain <= 0) continue;
-      if (Math.random() > dt * 16) continue;
+      if (cloud.snowing || Math.random() > dt * 16) continue;
       const spot = offset(
         cloud.pos,
         Math.random() * Math.PI * 2,
@@ -354,7 +468,7 @@ export class PlanetStage {
         size: [0.2, 0.35],
         tint: 0xdff5ff,
       });
-      if (isWater(spot) && Math.random() < 0.2)
+      if (world.terrain.isWater(spot) && Math.random() < 0.2)
         this.surface.addRipple(spot, 0.8);
     }
   }
@@ -365,5 +479,6 @@ export function vitality(world: World): number {
   const growth = world
     .all("flower")
     .reduce((sum, flower) => sum + Math.max(0, flower.growth - 1), 0);
-  return Math.min(1, growth / 20);
+  // Once the meadow has woken up, it never looks quite as pale again.
+  return Math.min(1, growth / 20 + (world.changes.has("meadow") ? 0.35 : 0));
 }

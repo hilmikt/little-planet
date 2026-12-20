@@ -20,12 +20,17 @@ export interface Frame {
   time: number;
   /** 0 by day, 1 by night, in between at dusk and dawn. */
   night: number;
+  /** The player asked for less movement: no wind, flashes or bobbing. */
+  calm: boolean;
+  /** How deep the snow lies at a place, from 0 to 1. */
+  snowAt: (pos: Vec3) => number;
 }
 
 export const CARRY_HEIGHT = 0.16;
 
 /** Occasional gusts that cross the planet; calm most of the time. */
-export function windAt(pos: Vec3, time: number): number {
+export function windAt(pos: Vec3, { time, calm }: Frame): number {
+  if (calm) return 0;
   const gust = Math.max(0, Math.sin(time * 0.4 + pos.x * 1.6 + pos.y * 1.2));
   return gust * gust * Math.sin(time * 2.3 + pos.x * 5 + pos.z * 4) * 0.06;
 }

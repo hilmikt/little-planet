@@ -1,8 +1,7 @@
 import { angleBetween, tangentTowards, travel } from "../../math/vec3.js";
-import type { Butterfly, Fruit, Mushroom } from "../entities.js";
-import { isWater } from "../terrain.js";
+import type { Boulder, Fruit, Keepsake, Mushroom } from "../entities.js";
+import type { World } from "../world.js";
 import type { Behavior } from "./behavior.js";
-import { BLOOM } from "./flower.js";
 
 const FRUIT_LIFETIME = 75;
 
@@ -11,6 +10,31 @@ export const mushroomBehavior: Behavior<Mushroom> = {
     world.emit({ type: "bounced", id: mushroom.id });
   },
 };
+
+export const boulderBehavior: Behavior<Boulder> = {
+  tap(boulder, world) {
+    // Too heavy to move, but something glitters in the cracks.
+    world.emit({ type: "nudged", id: boulder.id, strength: 1 });
+  },
+};
+
+/** Puts something down; what falls in the water drifts ashore. */
+function setDown(self: Fruit | Keepsake, world: World): void {
+  self.held = false;
+  const water = world.terrain.isWater(self.pos);
+  if (water) {
+    world.emit({
+      type: "ground-touched",
+      at: self.pos,
+      water: true,
+      strength: 1,
+    });
+  }
+  // Told before it drifts, so that reactions know where it fell in.
+  world.emit({ type: "landed", id: self.id, water });
+  if (world.get(self.id) === undefined) return;
+  self.pos = world.nearestLand(self.pos);
+}
 
 export const fruitBehavior: Behavior<Fruit> = {
   tap(fruit, world) {
@@ -29,57 +53,37 @@ export const fruitBehavior: Behavior<Fruit> = {
       fruit.held = true;
       world.emit({ type: "lifted", id: fruit.id });
     },
-    drop(fruit, world) {
-      fruit.held = false;
-      if (isWater(fruit.pos)) {
-        world.emit({
-          type: "ground-touched",
-          at: fruit.pos,
-          water: true,
-          strength: 1,
-        });
-      }
-      fruit.pos = world.nearestLand(fruit.pos);
-      world.emit({ type: "landed", id: fruit.id });
-    },
+    drop: setDown,
   },
 };
 
-export const butterflyBehavior: Behavior<Butterfly> = {
-  tap(butterfly, world) {
-    butterfly.goal = null;
-    butterfly.rest = 0;
-    world.emit({ type: "fluttered", id: butterfly.id });
+/** These change when touched; the others simply answer. */
+const SWITCHES: readonly string[] = ["lantern", "cottage", "crystal"];
+
+export const keepsakeBehavior: Behavior<Keepsake> = {
+  tap(self, world) {
+    if (SWITCHES.includes(self.species)) self.lit = !self.lit;
+    const { id, species, lit } = self;
+    world.emit({ type: "used", id, species, lit });
   },
-  tick(butterfly, dt, world) {
-    if (butterfly.rest > 0) {
-      butterfly.rest -= dt;
-      if (butterfly.rest <= 0) butterfly.goal = null;
-      return;
-    }
-    const goal =
-      butterfly.goal === null ? undefined : world.get(butterfly.goal);
-    if (goal === undefined) {
-      const blooms = world
-        .all("flower")
-        .filter((flower) => flower.growth >= BLOOM);
-      const next = blooms[Math.floor(world.random() * blooms.length)];
-      butterfly.goal = next?.id ?? null;
-      if (next === undefined) butterfly.rest = 1;
-      return;
-    }
-    const distance = angleBetween(butterfly.pos, goal.pos);
-    if (distance < 0.02) {
-      butterfly.rest = world.between(2.5, 6);
-      // A little pollen goes a long way.
-      if (!world.night && world.random() < 0.22) {
-        const spot = world.findGround(goal.pos, 0.14, 0.3);
-        if (spot !== null) world.plantSprout(spot);
-      }
-      return;
-    }
-    const heading = tangentTowards(butterfly.pos, goal.pos);
-    const stepLength = Math.min(distance, 0.17 * dt);
-    butterfly.pos = travel(butterfly.pos, heading, stepLength).pos;
+  carry: {
+    lift(self, world) {
+      self.held = true;
+      world.emit({ type: "lifted", id: self.id });
+    },
+    drop: setDown,
   },
 };
+
+/** Moves something in the air towards a point; returns the distance left. */
+export function flyTowards(
+  self: { pos: Fruit["pos"] },
+  goal: Fruit["pos"],
+  step: number,
+): number {
+  const distance = angleBetween(self.pos, goal);
+  if (distance < 0.02) return 0;
+  const heading = tangentTowards(self.pos, goal);
+  self.pos = travel(self.pos, heading, Math.min(distance, step)).pos;
+  return distance;
+}

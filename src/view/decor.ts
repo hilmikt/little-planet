@@ -2,10 +2,11 @@ import Phaser from "phaser";
 
 import { ATLAS } from "../art/atlas.js";
 import { heightOf, type SpriteName } from "../art/sprites.js";
-import { mixColor, palette } from "../config/palette.js";
+import { mixColor, multiply, palette } from "../config/palette.js";
 import type { Projection } from "../core/math/planet-camera.js";
 import { angleBetween, normalize, type Vec3 } from "../core/math/vec3.js";
-import { heightAt } from "../core/world/terrain.js";
+import { climateOf } from "../core/world/climates.js";
+import type { Terrain } from "../core/world/terrain.js";
 import { Depth } from "./depth.js";
 import { windAt, type Frame } from "./entity-view.js";
 import { Spring } from "./spring.js";
@@ -15,6 +16,7 @@ interface Tuft {
   readonly pos: Vec3;
   readonly sway: Spring;
   readonly scale: number;
+  readonly name: SpriteName;
   /** How lush the planet must be before this one comes up. */
   readonly from: number;
   shown: number;
@@ -33,7 +35,9 @@ const COUNT = 110;
  * still bends when touched. More of it comes up as the planet gets livelier.
  */
 export class Decor {
-  private readonly tufts: Tuft[] = [];
+  private tufts: Tuft[] = [];
+  private shape = -1;
+  private blades = 0xffffff;
   private readonly at: Projection = {
     x: 0,
     y: 0,
@@ -42,16 +46,27 @@ export class Decor {
     scale: 1,
   };
 
-  public constructor(private readonly frame: Frame) {
+  public constructor(private readonly frame: Frame) {}
+
+  /** Lays everything out for a coastline. */
+  public plant(terrain: Terrain): void {
+    if (terrain.shape === this.shape) return;
+    this.shape = terrain.shape;
+    this.blades = palette.climates[climateOf(terrain.shape)].blades;
+    for (const { image } of this.tufts) image.destroy();
+    this.tufts = [];
+    const { frame } = this;
     // Always the same layout, so a planet looks the same on every visit.
-    const random = new Phaser.Math.RandomDataGenerator(["little-planet"]);
+    const random = new Phaser.Math.RandomDataGenerator([
+      `little-planet-${terrain.shape}`,
+    ]);
     for (let tries = 0; this.tufts.length < COUNT && tries < 2000; tries += 1) {
       const pos = normalize({
         x: random.normal(),
         y: random.realInRange(-0.55, 1),
         z: random.normal(),
       });
-      const name = this.choose(heightAt(pos), random);
+      const name = this.choose(terrain.heightAt(pos), random);
       if (name === null) continue;
       if (this.tufts.some((other) => angleBetween(other.pos, pos) < 0.11)) {
         continue;
@@ -61,6 +76,7 @@ export class Decor {
       const wildflower = name.startsWith("environment/speck");
       this.tufts.push({
         image,
+        name,
         pos,
         sway: new Spring(0, 0, 110, 6),
         scale: random.realInRange(0.85, 1.25),
@@ -81,19 +97,24 @@ export class Decor {
   }
 
   public update(lush: number): void {
-    const { camera, dt, time, night } = this.frame;
+    const { camera, dt, night, snowAt } = this.frame;
     const tint = mixColor(palette.sprite.day, palette.sprite.night, night);
+    const grass = multiply(tint, this.blades);
     for (const tuft of this.tufts) {
       const { image } = tuft;
+      // Whatever grows in the north ends up as a small heap of snow.
+      const name =
+        snowAt(tuft.pos) > 0.5 ? "environment/snow-mound" : tuft.name;
+      if (image.frame.name !== name) image.setFrame(name);
       const goal = lush >= tuft.from ? 1 : 0;
       tuft.shown += (goal - tuft.shown) * Math.min(1, dt * 2);
-      tuft.sway.target = windAt(tuft.pos, time) * 1.6;
+      tuft.sway.target = windAt(tuft.pos, this.frame) * 1.6;
       tuft.sway.step(dt);
       const at = camera.project(tuft.pos, 0, this.at);
       const visible = at.facing > -0.25 && tuft.shown > 0.02;
       image.setVisible(visible);
       if (!visible) continue;
-      const height = heightOf(image.frame.name as SpriteName) * tuft.scale;
+      const height = heightOf(name) * tuft.scale;
       const row = (at.y - camera.centerY) / camera.radius;
       image
         .setPosition(at.x, at.y)
@@ -103,7 +124,7 @@ export class Decor {
             tuft.shown,
         )
         .setDepth(at.facing < 0 ? Depth.Back : Depth.Front + row * 2 - 0.02)
-        .setTint(tint);
+        .setTint(name.startsWith("environment/grass") ? grass : tint);
     }
   }
 

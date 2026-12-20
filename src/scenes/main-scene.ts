@@ -3,17 +3,23 @@ import Phaser from "phaser";
 import { GestureTracker } from "../core/input/gesture-tracker.js";
 import type { PlatformAdapter } from "../core/platform.js";
 import { canCarry } from "../core/world/behaviors/index.js";
+import type { WorldEvent } from "../core/world/events.js";
 import type { World } from "../core/world/world.js";
 import { playCue } from "../game/audio-cues.js";
+import { describeWish, keyOf, type Wish } from "../core/world/wishes.js";
 import {
   newGame,
+  nextPlanet,
   saveGame,
   savePreferences,
+  welcomeBack,
   type LoadedGame,
+  type Preferences,
 } from "../game/save-game.js";
 import { Hud } from "../ui/hud.js";
 import { PlanetStage, type Touched } from "../view/planet-stage.js";
 
+const INVITATION = "Touch anything. Drag to look around.";
 const AUTOSAVE_SECONDS = 3;
 /** Left alone this long, the planet starts turning by itself. */
 const IDLE_SECONDS = 12;
@@ -44,6 +50,11 @@ export class MainScene extends Phaser.Scene {
   /** Rotation speed in radians per second, kept up after letting go. */
   private spinYaw = 0;
   private spinPitch = 0;
+  private preferences!: Preferences;
+  /** The wish list as last shown, with its wording, to notice changes. */
+  private wishes = new Map<string, string>();
+  private hudIn = 0;
+  private hasTouched = false;
   private quietFor = 0;
   private beckonIn = 4;
   private saveIn = AUTOSAVE_SECONDS;
@@ -56,32 +67,37 @@ export class MainScene extends Phaser.Scene {
   }
 
   public create(game: LoadedGame): void {
-    const { audio, storage, lifecycle, soundToggle } = this.platform;
+    const { audio, lifecycle, soundToggle } = this.platform;
     this.world = game.world;
+    this.preferences = game.preferences;
+    this.hasTouched = game.returning;
     this.stage = new PlanetStage(this);
     Object.assign(this.stage.camera, game.view);
     this.hud = new Hud(
       document.body,
+      () => ({
+        world: this.world,
+        preferences: this.preferences,
+        calm: this.isCalm,
+      }),
       {
-        onMute: (muted) => {
-          audio.setMuted(muted);
-          savePreferences(storage, muted);
-        },
-        onReset: () => this.startOver(),
         onClick: () => audio.play("click"),
+        onPreferences: (change) => this.prefer(change),
+        onOtherWishes: () => {
+          this.world.wishes.suggestOthers(this.world);
+          this.hud.refresh();
+          this.hasChanges = true;
+        },
+        onNewPlanet: () => this.startOver(nextPlanet(this.world)),
+        onErase: () => this.startOver(newGame()),
       },
       { soundToggle },
     );
-    if (soundToggle) {
-      audio.setMuted(game.muted);
-      this.hud.setMuted(game.muted);
-    }
+    this.applyPreferences();
     this.presentWorld();
-    this.hud.showTitle(
-      game.returning ? "" : "Touch anything. Drag to look around.",
-    );
+    this.hud.showTitle(game.returning ? welcomeBack(this.world) : INVITATION);
     if (game.returning) {
-      this.time.delayedCall(2600, () => this.hud.hideTitle());
+      this.time.delayedCall(4200, () => this.hud.hideTitle());
     }
 
     this.bindInput();
@@ -100,12 +116,18 @@ export class MainScene extends Phaser.Scene {
   public override update(_time: number, delta: number): void {
     // After a long stall, carry on from here instead of catching up.
     const dt = Math.min(delta / 1000, 0.1);
+    const { camera } = this.stage;
+    const { centerX, centerY, radius } = camera;
+    // A little above the middle, where the planet faces the player.
+    this.world.focus = camera.pick(centerX, centerY - radius * 0.15);
     this.world.tick(dt);
     this.carry(dt);
     this.turnPlanet(dt);
     this.beckon(dt);
     this.playEvents();
     this.stage.update(dt, this.world);
+    this.hudIn -= dt;
+    if (this.hudIn <= 0) this.refreshHud();
 
     this.saveIn -= dt;
     if (this.saveIn <= 0) {
@@ -120,17 +142,18 @@ export class MainScene extends Phaser.Scene {
     const { world, hud, stage, platform } = this;
     stage.show(world, true);
     hud.setNight(world.night);
-    hud.setDiscoveries(world.discoveries);
+    hud.reset();
+    this.refreshHud();
     platform.audio.setMood(world.night ? "night" : "day");
   }
 
-  private startOver(): void {
-    const { world, view } = newGame();
+  private startOver({ world, view }: Pick<LoadedGame, "world" | "view">): void {
     this.world = world;
     this.carried = null;
     Object.assign(this.stage.camera, view);
     this.presentWorld();
-    this.hud.showTitle("Touch anything. Drag to look around.");
+    this.hasTouched = false;
+    this.hud.showTitle(INVITATION);
     this.platform.audio.play("dawn");
     this.save();
   }
@@ -139,14 +162,70 @@ export class MainScene extends Phaser.Scene {
     for (const event of this.world.drainEvents()) {
       this.stage.react(event, this.world);
       playCue(event, this.world, this.platform.audio);
-      if (event.type === "discovered") {
-        this.hud.setDiscoveries(this.world.discoveries);
-        this.hud.announce(event.discovery);
-      } else if (event.type === "day-changed") {
-        this.hud.setNight(event.night);
-      }
+      this.tell(event);
       this.hasChanges = true;
     }
+  }
+
+  /** Puts into words what deserves it. */
+  private tell(event: WorldEvent): void {
+    const { hud, world } = this;
+    switch (event.type) {
+      case "discovered":
+        hud.announceDiscovery(event.discovery);
+        break;
+      case "changed":
+        hud.announceChange(event.change);
+        break;
+      case "wish-granted":
+        hud.announceWish(this.wishes.get(event.key) ?? "");
+        break;
+      case "given": {
+        const gift = world.get(event.id);
+        if (gift?.kind === "keepsake") hud.announceGift(gift.species);
+        break;
+      }
+      case "day-changed":
+        hud.setNight(event.night);
+        return;
+      default:
+        return;
+    }
+    this.refreshHud();
+  }
+
+  private refreshHud(): void {
+    this.hudIn = 0.5;
+    const { world, hud } = this;
+    for (const wish of world.wishes.active) {
+      this.wishes.set(keyOf(wish), textOf(wish, world));
+    }
+    hud.refresh();
+  }
+
+  // --- Preferences ----------------------------------------------------------
+
+  private get isCalm(): boolean {
+    return (
+      this.preferences.calm ??
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    );
+  }
+
+  private prefer(change: Partial<Preferences>): void {
+    this.preferences = { ...this.preferences, ...change };
+    this.applyPreferences();
+    this.hud.refresh();
+    savePreferences(this.platform.storage, this.preferences);
+  }
+
+  private applyPreferences(): void {
+    const { audio, soundToggle } = this.platform;
+    this.stage.calm = this.isCalm;
+    // Where the host controls the sound, our own settings stay out of it.
+    if (!soundToggle) return;
+    audio.setVolume(this.preferences.volume);
+    audio.setMuted(this.preferences.muted);
   }
 
   private save(): void {
@@ -156,7 +235,7 @@ export class MainScene extends Phaser.Scene {
 
   /** Until the first touch, something now and then catches the eye. */
   private beckon(dt: number): void {
-    if (this.world.discoveries.size > 0) return;
+    if (this.hasTouched) return;
     this.beckonIn -= dt;
     if (this.beckonIn > 0) return;
     this.beckonIn = 4.5;
@@ -233,9 +312,12 @@ export class MainScene extends Phaser.Scene {
     window.addEventListener("pointercancel", () => this.release());
 
     window.addEventListener("keydown", (event) => {
-      if (this.hud.isJournalOpen) return;
+      if (this.hud.isBookOpen) return;
       if (event.key.startsWith("Arrow")) this.keys.add(event.key);
-      if (event.key === "m" && platform.soundToggle) this.hud.toggleMuted();
+      if (event.key === "m" && platform.soundToggle) {
+        this.prefer({ muted: !this.preferences.muted });
+      }
+      if (event.key === "j") this.hud.openBook();
     });
     window.addEventListener("keyup", (event) => this.keys.delete(event.key));
     window.addEventListener("blur", () => this.keys.clear());
@@ -254,6 +336,7 @@ export class MainScene extends Phaser.Scene {
     this.spinYaw = 0;
     this.spinPitch = 0;
     this.quietFor = 0;
+    this.hasTouched = true;
     this.gesture.down(pointer.x, pointer.y, secondsOf(pointer));
     this.touched = this.stage.pick(pointer.x, pointer.y, this.world);
     if (this.touched.kind === "entity") this.stage.press(this.touched.id);
@@ -322,6 +405,7 @@ export class MainScene extends Phaser.Scene {
     if (touched.kind === "entity") this.world.tap(touched.id);
     else if (touched.kind === "ground") this.world.touchGround(touched.at);
     else if (touched.kind === "light") this.world.toggleNight();
+    else if (touched.kind === "moonlet") this.world.touchMoon();
   }
 
   private pickUp(): void {
@@ -349,6 +433,7 @@ export class MainScene extends Phaser.Scene {
     const cursors = {
       entity: "pointer",
       light: "pointer",
+      moonlet: "pointer",
       ground: "grab",
       sky: "",
     } as const;
@@ -360,6 +445,9 @@ export class MainScene extends Phaser.Scene {
     this.stage.layout(this.scale.width, this.scale.height, this.pixelRatio);
   }
 }
+
+const textOf = (wish: Wish, world: World): string =>
+  describeWish(wish, world).text;
 
 /**
  * When the finger actually moved, not when we got round to handling it, so that

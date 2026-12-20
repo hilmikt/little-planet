@@ -28,7 +28,7 @@ interface Stage {
 
 type Voice = (stage: Stage, at: number, options: PlayOptions) => void;
 
-const VOLUME = 0.55;
+const LOUDEST = 0.75;
 /** The same sound is not repeated more often than this, in seconds. */
 const MIN_GAP = 0.045;
 
@@ -40,6 +40,7 @@ const MIN_GAP = 0.045;
 export class SynthAudioService implements AudioService {
   private stage: Stage | null = null;
   private isMuted = false;
+  private volume = 0.75;
   private isSuspended = false;
   private isUnlocked = false;
   private mood: Mood = "day";
@@ -51,7 +52,11 @@ export class SynthAudioService implements AudioService {
   }
 
   public prepare(): void {
-    this.stage ??= createStage(this.isMuted ? 0 : VOLUME);
+    this.stage ??= createStage(this.level);
+  }
+
+  private get level(): number {
+    return this.isMuted ? 0 : this.volume * LOUDEST;
   }
 
   public unlock(): void {
@@ -82,10 +87,19 @@ export class SynthAudioService implements AudioService {
 
   public setMuted(muted: boolean): void {
     this.isMuted = muted;
+    this.applyLevel();
+  }
+
+  public setVolume(volume: number): void {
+    this.volume = Math.max(0, Math.min(1, volume));
+    this.applyLevel();
+  }
+
+  private applyLevel(): void {
     if (this.stage === null) return;
     const { context, master } = this.stage;
     master.gain.cancelScheduledValues(context.currentTime);
-    master.gain.setTargetAtTime(muted ? 0 : VOLUME, context.currentTime, 0.06);
+    master.gain.setTargetAtTime(this.level, context.currentTime, 0.06);
   }
 
   public suspend(): void {
@@ -390,6 +404,140 @@ const VOICES: Record<SoundName, Voice> = {
     [10, 12, 14].forEach((step, i) =>
       mallet(s, at + i * 0.1, note(step), 0.09, 1.6),
     ),
+  croak: (s, at) => {
+    for (const [i, from] of [150, 190].entries()) {
+      for (let pulse = 0; pulse < 5; pulse += 1) {
+        tone(s, at + i * 0.26 + pulse * 0.032, {
+          from: from * spread(0.06),
+          to: from * 0.8,
+          length: 0.04,
+          volume: 0.17,
+          type: "triangle",
+        });
+      }
+    }
+  },
+  yip: (s, at) => {
+    tone(s, at, { from: 620, to: 1150, length: 0.1, volume: 0.13 });
+    tone(s, at + 0.13, { from: 760, to: 1320, length: 0.09, volume: 0.1 });
+  },
+  birdsong: (s, at) => {
+    for (let i = 0; i < 5; i += 1) {
+      const step = 14 + Math.floor(Math.random() * 6);
+      tone(s, at + i * 0.17 * spread(0.2), {
+        from: note(step),
+        to: note(step) * (i % 2 === 0 ? 1.18 : 0.86),
+        length: 0.12,
+        volume: 0.07,
+        airy: true,
+      });
+    }
+  },
+  crystal: (s, at) =>
+    [10, 14, 17, 19].forEach((step, i) =>
+      tone(s, at + i * 0.06, {
+        from: note(step),
+        length: 1.8,
+        volume: 0.055,
+        airy: true,
+      }),
+    ),
+  shell: (s, at) => {
+    hiss(s, at, {
+      length: 2.2,
+      volume: 0.06,
+      from: 400,
+      to: 900,
+      attack: 0.8,
+    });
+    tone(s, at, {
+      from: 196,
+      to: 262,
+      length: 1.5,
+      volume: 0.14,
+      attack: 0.25,
+      type: "triangle",
+      airy: true,
+    });
+  },
+  thunder: (s, at) => {
+    // Far away and friendly: a low roll without a crack.
+    hiss(s, at + 0.15, {
+      length: 2.4,
+      volume: 0.34,
+      from: 240,
+      to: 60,
+      type: "lowpass",
+      attack: 0.12,
+    });
+    tone(s, at + 0.15, { from: 78, to: 42, length: 1.6, volume: 0.22 });
+  },
+  snow: (s, at) =>
+    [17, 15, 12, 10, 14].forEach((step, i) =>
+      mallet(s, at + i * 0.24, note(step), 0.045, 1.6),
+    ),
+  star: (s, at) => {
+    tone(s, at, { from: 2600, to: 520, length: 0.8, volume: 0.06, airy: true });
+    [17, 14, 12].forEach((step, i) =>
+      mallet(s, at + 0.8 + i * 0.09, note(step), 0.09, 1.3),
+    );
+  },
+  wind: (s, at) =>
+    hiss(s, at, {
+      length: 3.4,
+      volume: 0.13,
+      from: 320,
+      to: 760,
+      q: 1.2,
+      attack: 1,
+    }),
+  switch: (s, at) => {
+    tone(s, at, { from: 900, to: 700, length: 0.05, volume: 0.1 });
+    mallet(s, at + 0.05, note(9), 0.09, 0.8);
+  },
+  knock: (s, at) => {
+    for (const i of [0, 1]) {
+      tone(s, at + i * 0.15, {
+        from: 260 * spread(0.1),
+        to: 150,
+        length: 0.08,
+        volume: 0.2,
+        type: "triangle",
+      });
+    }
+  },
+  moon: (s, at) =>
+    [5, 10, 15, 12].forEach((step, i) =>
+      tone(s, at + i * 0.14, {
+        from: note(step),
+        to: note(step) * 1.06,
+        length: 0.9,
+        volume: 0.08,
+        airy: true,
+      }),
+    ),
+  wish: (s, at) =>
+    [7, 10, 12, 15].forEach((step, i) =>
+      mallet(s, at + i * 0.09, note(step), 0.11, 1.4),
+    ),
+  gift: (s, at) =>
+    [5, 9, 10, 14, 15, 19].forEach((step, i) =>
+      mallet(s, at + i * 0.1, note(step), 0.1, 1.6),
+    ),
+  change: (s, at) => {
+    for (const step of [0, 4, 7]) {
+      tone(s, at, {
+        from: note(step - 5),
+        length: 3.6,
+        volume: 0.07,
+        attack: 0.6,
+        airy: true,
+      });
+    }
+    [5, 7, 10, 12, 15, 17].forEach((step, i) =>
+      mallet(s, at + 0.25 + i * 0.16, note(step), 0.11, 2),
+    );
+  },
   click: (s, at) =>
     tone(s, at, { from: 520, to: 640, length: 0.07, volume: 0.12 }),
 };

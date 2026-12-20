@@ -1,7 +1,8 @@
 import type Phaser from "phaser";
 
-import type { SpriteName } from "../art/sprites.js";
+import { heightOf, type SpriteName } from "../art/sprites.js";
 import { palette } from "../config/palette.js";
+import { GROWN, OLD } from "../core/world/behaviors/tree.js";
 import {
   stageOf,
   type Flower,
@@ -21,10 +22,25 @@ export const FRUIT_ART: Record<TreeSpecies, SpriteName> = {
   pine: "objects/pinecone",
 };
 
-const flowerArt = ({ species, growth }: Flower): SpriteName => {
-  if (growth < 1) return "plants/sprout";
-  return growth < 2 ? `plants/${species}-bud` : `plants/${species}`;
+const flowerArt = (flower: Flower): SpriteName => {
+  const { species, variant } = flower;
+  const stage = stageOf(flower);
+  if (stage < 1)
+    return species === "lily" ? "plants/lily-pad" : "plants/sprout";
+  if (stage < 2) return `plants/${species}-bud`;
+  return variant === "plain"
+    ? `plants/${species}`
+    : `plants/${species}:${variant}`;
 };
+
+const RAINBOW = palette.rainbow.map((hex) => Number.parseInt(hex.slice(1), 16));
+
+/** Light given off after dark, by species or by how the flower came to be. */
+function glowOf({ species, variant }: Flower): number | null {
+  if (variant === "moonlit") return accents.moon;
+  if (species === "moonbell") return accents.moonbell;
+  return species === "starflower" ? accents.sun : null;
+}
 
 /** Drinking makes plants quiver now and then rather than continuously. */
 const sips = (dt: number): boolean => Math.random() < dt * 5;
@@ -32,16 +48,17 @@ const sips = (dt: number): boolean => Math.random() < dt * 5;
 export class FlowerView extends EntityView<Flower> {
   public readonly reach = { height: 0.12, radius: 0.12 };
   private readonly image: Phaser.GameObjects.Image;
-  private readonly glow: Phaser.GameObjects.Image | null;
+  private readonly glow: Phaser.GameObjects.Image;
   /** Seconds until it answers in the choir, if it is waiting to. */
   private singIn = Infinity;
 
   public constructor(frame: Frame, flower: Flower) {
     super(frame, 0.16);
-    this.glow =
-      flower.species === "moonbell"
-        ? this.addGlow(accents.moonbell, -0.17, 1.5)
-        : null;
+    this.glow = this.addGlow(
+      0xffffff,
+      -heightOf(`plants/${flower.species}`) * 0.65,
+      1.5,
+    );
     this.image = this.addArt(flowerArt(flower));
   }
 
@@ -54,6 +71,12 @@ export class FlowerView extends EntityView<Flower> {
         this.sway.kick(Math.random() < 0.5 ? -1.2 : 1.2);
         this.celebrate(flower, event.stage);
         break;
+      case "varied":
+        this.show(this.image, flowerArt(flower));
+        this.size.value *= 0.7;
+        this.size.kick(5);
+        this.celebrate(flower, 3);
+        break;
       case "chimed":
         this.singIn = event.delay;
         break;
@@ -65,7 +88,7 @@ export class FlowerView extends EntityView<Flower> {
         this.sway.kick(event.strength * 3);
         break;
       case "planted":
-        this.puff();
+        this.puff(flower.species === "lily");
         break;
       default:
     }
@@ -76,18 +99,27 @@ export class FlowerView extends EntityView<Flower> {
     const stage = stageOf(flower);
     const progress = flower.growth - stage;
     this.size.target = stage >= 3 ? 1.24 : 0.94 + progress * 0.14;
-    this.sway.target = windAt(flower.pos, time);
-    if (this.glow !== null) {
-      const pulse = 0.75 + 0.25 * Math.sin(time * 1.6 + flower.id);
-      this.glow.setAlpha(stage >= 2 ? night * 0.75 * pulse : 0);
+    if (flower.species === "lily") {
+      // Rides the water instead of bending in the wind.
+      this.sway.target = Math.sin(time * 1.1 + flower.id) * 0.03;
+      this.image.y = 0.02 + Math.sin(time * 1.4 + flower.id) * 0.004;
+    } else {
+      this.sway.target = windAt(flower.pos, this.frame);
     }
+    const glow = stage >= 2 ? glowOf(flower) : null;
+    const pulse = 0.75 + 0.25 * Math.sin(time * 1.6 + flower.id);
+    this.glow
+      .setTint(glow ?? 0xffffff)
+      .setAlpha(glow === null ? 0 : (0.08 + night * 0.67) * pulse);
     this.singIn -= dt;
     if (this.singIn <= 0) {
       this.singIn = Infinity;
       this.sing(flower);
     }
     // Flowers in full glory shimmer once in a while.
-    if (stage >= 3 && this.at.facing > 0.1 && Math.random() < dt * 0.35) {
+    const special = flower.variant !== "plain" && stage >= 2;
+    const shimmer = special ? 0.9 : stage >= 3 ? 0.35 : 0;
+    if (this.at.facing > 0.1 && Math.random() < dt * shimmer) {
       const { x, y } = this.pointAt(0.24);
       particles.burst(x, y, {
         sprite: "environment/star",
@@ -96,10 +128,18 @@ export class FlowerView extends EntityView<Flower> {
         life: [0.7, 1.1],
         size: [0.4, 0.7],
         scatter: 0.09,
-        tint: accents.sparkle,
+        tint: this.sparkleOf(flower),
         spin: 1.5,
       });
     }
+  }
+
+  private sparkleOf({ variant }: Flower): number {
+    if (variant === "frosted") return 0xe4f6ff;
+    if (variant !== "rainbow") return accents.sparkle;
+    return (
+      RAINBOW[Math.floor(Math.random() * RAINBOW.length)] ?? accents.sparkle
+    );
   }
 
   private sing(flower: Flower): void {
@@ -172,17 +212,17 @@ export class FlowerView extends EntityView<Flower> {
     });
   }
 
-  private puff(): void {
+  private puff(wet: boolean): void {
     if (this.at.facing < 0) return;
     this.frame.particles.burst(this.at.x, this.at.y, {
-      sprite: "environment/dot",
+      sprite: wet ? "environment/drop" : "environment/dot",
       count: 6,
       spread: 1.5,
       speed: [0.1, 0.3],
       life: [0.35, 0.6],
       gravity: 0.5,
       size: [0.4, 0.8],
-      tint: 0xb48a6e,
+      tint: wet ? 0xffffff : 0xb48a6e,
     });
   }
 }
@@ -211,10 +251,21 @@ export class TreeView extends EntityView<Tree> {
   public readonly reach = { height: 0.26, radius: 0.2 };
   private readonly image: Phaser.GameObjects.Image;
   private readonly fruit: Phaser.GameObjects.Image[];
+  private readonly snow: Phaser.GameObjects.Image;
+  /** An old tree gets a door, a window, and a light on at night. */
+  private readonly home: Phaser.GameObjects.Image[];
+  private readonly lamp: Phaser.GameObjects.Image;
 
   public constructor(frame: Frame, tree: Tree) {
     super(frame, 0.34);
     this.image = this.addArt(this.artFor(tree));
+    this.snow = this.addArt(`plants/tree-${tree.species}-snow`).setAlpha(0);
+    const windowHeight = tree.species === "pine" ? -0.24 : -0.27;
+    this.home = [
+      this.addArt("plants/door", 0, 0.004),
+      this.addArt("plants/window", 0.03, windowHeight),
+    ];
+    this.lamp = this.addGlow(accents.lamp, -0.08, 1.2);
     this.fruit = FRUIT_SPOTS[tree.species].map(([x, y]) =>
       this.addArt(FRUIT_ART[tree.species], x, y, 0.8).setVisible(false),
     );
@@ -244,11 +295,18 @@ export class TreeView extends EntityView<Tree> {
 
   protected animate(tree: Tree): void {
     const stage = stageOf(tree);
-    const progress = tree.growth - stage;
-    this.size.target = stage === 2 ? 1 : 0.82 + progress * 0.18;
-    this.sway.target = windAt(tree.pos, this.frame.time) * 0.6;
+    const { night, time, snowAt } = this.frame;
+    const old = Math.max(0, tree.growth - GROWN);
+    this.size.target =
+      stage < GROWN ? 0.82 + (tree.growth - stage) * 0.18 : 1 + old * 0.34;
+    this.sway.target = windAt(tree.pos, this.frame) * (0.6 - old * 0.3);
     this.fruit.forEach((image, i) =>
-      image.setVisible(stage === 2 && i < tree.fruit),
+      image.setVisible(stage >= GROWN && i < tree.fruit),
+    );
+    this.snow.setAlpha(stage > 0 ? snowAt(tree.pos) : 0);
+    for (const image of this.home) image.setVisible(stage >= OLD);
+    this.lamp.setAlpha(
+      stage >= OLD ? night * (0.75 + 0.1 * Math.sin(time * 5)) : 0,
     );
   }
 

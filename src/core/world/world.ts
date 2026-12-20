@@ -1,29 +1,46 @@
-import { angleBetween, offset, type Vec3 } from "../math/vec3.js";
+import {
+  angleBetween,
+  anyTangent,
+  fromLatLon,
+  offset,
+  vec3,
+  type Vec3,
+} from "../math/vec3.js";
 import { RADIANT } from "./behaviors/flower.js";
 import { behaviorOf } from "./behaviors/index.js";
-import type { DiscoveryId } from "./discoveries.js";
-import {
-  FLOWER_SPECIES,
-  type Draft,
-  type Entity,
-  type EntityKind,
-  type EntityOf,
-  type TreeSpecies,
+import { GROWN } from "./behaviors/tree.js";
+import { biomeAt, COLD_REACH } from "./biomes.js";
+import { CHANGES, type Change, type ChangeId } from "./changes.js";
+import { DISCOVERIES, type DiscoveryId } from "./discoveries.js";
+import type {
+  CreatureSpecies,
+  Draft,
+  Entity,
+  EntityKind,
+  EntityOf,
+  FlowerSpecies,
+  Keepsake,
+  KeepsakeSpecies,
+  Tree,
+  TreeSpecies,
 } from "./entities.js";
-import type { WorldEvent } from "./events.js";
-import { isLand, isWater } from "./terrain.js";
+import type { Origin, WorldEvent } from "./events.js";
+import { LIMITS } from "./limits.js";
+import { REACTIONS } from "./reactions.js";
+import { Terrain } from "./terrain.js";
+import { indexByEvent } from "./trigger.js";
+import { WishList } from "./wishes.js";
 
 export type Random = () => number;
 
-/** Ceilings that keep the planet pleasantly full, and cheap to draw. */
-export const LIMITS = {
-  flowers: 24,
-  trees: 9,
-  mushrooms: 6,
-  butterflies: 4,
-} as const;
-
 const PATS_TO_SPROUT = 3;
+/** Seconds of snowfall that cover the whole north. */
+const SNOW_TO_COVER = 12;
+const STAR_PAUSE = [26, 48] as const;
+
+const reactionsTo = indexByEvent(REACTIONS, ({ on }) => [on]);
+const discoveriesIn = indexByEvent(DISCOVERIES, ({ on }) => on);
+const changes: readonly (Change & { readonly id: ChangeId })[] = CHANGES;
 
 /**
  * The living planet: everything on it and the rules that connect it. Knows
@@ -33,15 +50,30 @@ const PATS_TO_SPROUT = 3;
 export class World {
   public night = false;
   public time = 0;
+  /** How far snow has settled over the north, from 0 to 1. It stays. */
+  public frost = 0;
+  /** Seconds the windmill keeps blowing. */
+  public gust = 0;
+  /** The middle of what the player is looking at; new things appear there. */
+  public focus: Vec3 = fromLatLon(22, 0);
+  /** What the player has seen. Travels along to the next planet. */
   public readonly discoveries = new Set<DiscoveryId>();
+  /** How this planet has changed for good. */
+  public readonly changes = new Set<ChangeId>();
+  public readonly wishes = new WishList();
   private readonly entities = new Map<number, Entity>();
   private events: WorldEvent[] = [];
   private nextId = 1;
   private patted: { readonly at: Vec3; count: number } | null = null;
   private rainbowRest = 0;
   private visitorTimer = 4;
+  private starTimer = 10;
+  private lookAround = 1;
 
-  public constructor(public readonly random: Random = Math.random) {}
+  public constructor(
+    public readonly random: Random = Math.random,
+    public readonly terrain: Terrain = new Terrain(),
+  ) {}
 
   // --- Things on the planet -------------------------------------------------
 
@@ -87,6 +119,14 @@ export class World {
       .map(({ entity }) => entity);
   }
 
+  public keepsakes(species: KeepsakeSpecies): Keepsake[] {
+    return this.all("keepsake").filter((one) => one.species === species);
+  }
+
+  public has(species: CreatureSpecies): boolean {
+    return this.all("creature").some((one) => one.species === species);
+  }
+
   // --- What the player can do -----------------------------------------------
 
   public tap(id: number): void {
@@ -110,7 +150,7 @@ export class World {
   }
 
   public touchGround(at: Vec3): void {
-    const water = isWater(at);
+    const water = this.terrain.isWater(at);
     this.emit({ type: "ground-touched", at, water, strength: 1 });
     if (water) {
       // Splashing about sprinkles whatever grows on the bank.
@@ -124,13 +164,17 @@ export class World {
     this.patted.count += 1;
     if (this.patted.count < PATS_TO_SPROUT) return;
     this.patted = null;
-    if (this.plantSprout(at)) this.discover("buried");
+    this.unearth(at);
   }
 
   public toggleNight(): void {
     this.night = !this.night;
+    this.starTimer = 10;
     this.emit({ type: "day-changed", night: this.night });
-    if (this.night) this.discover("night");
+  }
+
+  public touchMoon(): void {
+    if (this.changes.has("moon")) this.emit({ type: "moon-touched" });
   }
 
   // --- How things affect each other -----------------------------------------
@@ -144,23 +188,47 @@ export class World {
     }
   }
 
-  public afterShower(at: Vec3, seconds: number): void {
-    if (seconds < 2) return;
-    this.sproutMushroom(at);
-    if (!this.night && this.rainbowRest <= 0 && seconds >= 3) {
-      this.rainbowRest = 25;
-      this.emit({ type: "rainbow" });
-      this.discover("rainbow");
-    }
+  public settleSnow(seconds: number): void {
+    this.frost = Math.min(1, this.frost + seconds / SNOW_TO_COVER);
   }
 
-  public plantSprout(at: Vec3): boolean {
-    const full = this.all("flower").length >= LIMITS.flowers;
-    if (full || !isLand(at) || !this.isClear(at, 0.07)) return false;
-    const pick = Math.floor(this.random() * FLOWER_SPECIES.length);
-    const species = FLOWER_SPECIES[pick] ?? "daisy";
-    const flower = this.add({ kind: "flower", species, pos: at, growth: 0 });
-    this.emit({ type: "planted", id: flower.id });
+  /** At most one rainbow every so often, and never in the dark. */
+  public raiseRainbow(at: Vec3): void {
+    if (this.night || this.rainbowRest > 0) return;
+    this.rainbowRest = 20;
+    this.emit({ type: "rainbow", at });
+  }
+
+  /** Plants what the ground would grow here, or the species asked for. */
+  public plantSprout(at: Vec3, by: Origin, species?: FlowerSpecies): boolean {
+    const growing = new Set(this.all("flower").map((one) => one.species));
+    const seeds = biomeAt(this, at).seeds(this);
+    // What does not grow here yet comes first, and always finds a place.
+    const missing = seeds.filter((seed) => !growing.has(seed));
+    const pool = missing.length > 0 ? missing : seeds;
+    const kind = species ?? pool[Math.floor(this.random() * pool.length)];
+    if (kind === undefined || !this.isClear(at, 0.07)) return false;
+    const lily = kind === "lily";
+    if (lily ? !this.terrain.isPond(at) : !this.terrain.isLand(at)) {
+      return false;
+    }
+    const rivals = this.all("flower").filter(
+      (flower) => (flower.species === "lily") === lily,
+    );
+    const limit = lily
+      ? LIMITS.lilies
+      : kind === "starflower"
+        ? LIMITS.withStarflowers
+        : LIMITS.flowers;
+    if (rivals.length >= limit && growing.has(kind)) return false;
+    const flower = this.add({
+      kind: "flower",
+      species: kind,
+      variant: "plain",
+      pos: at,
+      growth: 0,
+    });
+    this.emit({ type: "planted", id: flower.id, by });
     return true;
   }
 
@@ -175,33 +243,135 @@ export class World {
       fruit: 0,
       sap: 0,
     });
-    this.emit({ type: "planted", id: tree.id });
+    this.emit({ type: "planted", id: tree.id, by: "seed" });
     return true;
+  }
+
+  public plantMushroom(near: Vec3): boolean {
+    if (this.all("mushroom").length >= LIMITS.mushrooms) return false;
+    const spot = this.findGround(near, 0.1, 0.19);
+    if (spot === null || !this.isClear(spot, 0.07)) return false;
+    const mushroom = this.add({ kind: "mushroom", pos: spot });
+    this.emit({ type: "planted", id: mushroom.id, by: "weather" });
+    return true;
+  }
+
+  /** Only a few trees grow old, or the planet would disappear under them. */
+  public mayGrowOld(tree: Tree): boolean {
+    const others = this.all("tree").filter(
+      ({ growth, id }) => growth > GROWN && id !== tree.id,
+    );
+    const old = others.filter(({ growth }) => growth >= GROWN + 1).length;
+    return old < LIMITS.oldTrees;
+  }
+
+  /** Puts a keepsake on dry land at or near a place. */
+  public leave(species: KeepsakeSpecies, near: Vec3): Keepsake {
+    let pos = this.nearestLand(near);
+    for (let tries = 0; tries < 8 && !this.isClear(pos, 0.1); tries += 1) {
+      pos = this.findGround(near, 0.05, 0.3) ?? pos;
+    }
+    return this.add({
+      kind: "keepsake",
+      species,
+      pos,
+      lit: false,
+      held: false,
+    });
+  }
+
+  /** Somebody new comes to live on the planet. */
+  public welcome(species: CreatureSpecies, near: Vec3): void {
+    const pos = this.findGround(near, 0.05, 0.32) ?? this.nearestLand(near);
+    const creature = this.add({
+      kind: "creature",
+      species,
+      pos,
+      heading: anyTangent(pos),
+      mode: "idle",
+      timer: 2.4,
+      target: null,
+      goal: null,
+      stride: 0,
+      social: 8,
+    });
+    this.emit({ type: "arrived", id: creature.id });
+  }
+
+  public welcomeBird(hue: 0 | 1): void {
+    if (this.all("bird").length >= LIMITS.birds) return;
+    const bird = this.add({
+      kind: "bird",
+      hue,
+      pos: offset(this.focus, hue === 0 ? 1.2 : 4.6, 1.3),
+      goal: null,
+      rest: 0,
+    });
+    this.emit({ type: "arrived", id: bird.id });
+  }
+
+  public welcomeButterfly(goal: Entity): void {
+    const present = this.all("butterfly").length;
+    if (present >= LIMITS.butterflies) return;
+    const butterfly = this.add({
+      kind: "butterfly",
+      hue: (present % 3) as 0 | 1 | 2,
+      pos: offset(goal.pos, this.random() * Math.PI * 2, 0.6),
+      goal: goal.id,
+      rest: 0,
+    });
+    this.emit({ type: "arrived", id: butterfly.id });
   }
 
   /** Random dry spot between `min` and `max` radians away, if there is one. */
   public findGround(from: Vec3, min: number, max: number): Vec3 | null {
-    for (let attempt = 0; attempt < 12; attempt += 1) {
+    return this.findSpot(from, min, max, (spot) => this.terrain.isLand(spot));
+  }
+
+  public findSpot(
+    from: Vec3,
+    min: number,
+    max: number,
+    suits: (spot: Vec3) => boolean,
+  ): Vec3 | null {
+    for (let attempt = 0; attempt < 14; attempt += 1) {
       const bearing = this.random() * Math.PI * 2;
       const spot = offset(from, bearing, this.between(min, max));
-      if (isLand(spot)) return spot;
+      if (suits(spot)) return spot;
     }
     return null;
   }
 
   public nearestLand(from: Vec3): Vec3 {
-    if (isLand(from)) return from;
+    if (this.terrain.isLand(from)) return from;
     for (let distance = 0.03; distance < Math.PI; distance += 0.04) {
       for (let i = 0; i < 16; i += 1) {
         const spot = offset(from, (i / 16) * Math.PI * 2, distance);
-        if (isLand(spot)) return spot;
+        if (this.terrain.isLand(spot)) return spot;
       }
     }
     return from;
   }
 
+  /** A place in the snow on the side the player is looking at. */
+  public northernSpot(): Vec3 {
+    const longitude = Math.atan2(this.focus.x, this.focus.z);
+    const angle = COLD_REACH * 0.62;
+    return vec3(
+      Math.sin(longitude) * Math.sin(angle),
+      Math.cos(angle),
+      Math.cos(longitude) * Math.sin(angle),
+    );
+  }
+
   public between(min: number, max: number): number {
     return min + (max - min) * this.random();
+  }
+
+  public isClear(at: Vec3, radius: number): boolean {
+    return (
+      ["flower", "tree", "mushroom", "boulder", "keepsake"] as const
+    ).every((kind) => this.near(at, radius, kind).length === 0);
   }
 
   // --- Time and events ------------------------------------------------------
@@ -209,6 +379,7 @@ export class World {
   public tick(dt: number): void {
     this.time += dt;
     this.rainbowRest = Math.max(0, this.rainbowRest - dt);
+    this.gust = Math.max(0, this.gust - dt);
     for (const entity of [...this.entities.values()]) {
       // Something earlier in this tick may have eaten it.
       if (!this.entities.has(entity.id)) continue;
@@ -219,16 +390,45 @@ export class World {
       this.visitorTimer = 6;
       this.inviteVisitor();
     }
+    if (this.night) this.watchTheSky(dt);
+    this.lookAround -= dt;
+    if (this.lookAround <= 0) {
+      this.lookAround = 1;
+      this.noticeChanges();
+    }
+    this.wishes.tick(dt, this);
   }
 
+  /**
+   * Announces an event and lets everything respond to it: the reactions
+   * between things, the player's journal, and the wishes being worked on.
+   */
   public emit(event: WorldEvent): void {
     this.events.push(event);
+    for (const [{ id }, trigger] of discoveriesIn.get(event.type) ?? []) {
+      if (!this.discoveries.has(id) && trigger.matches(event, this, "")) {
+        this.discover(id);
+      }
+    }
+    this.wishes.handle(event, this);
+    for (const [reaction, trigger] of reactionsTo.get(event.type) ?? []) {
+      if (trigger.matches(event, this, "")) reaction.then(event, this);
+    }
   }
 
+  /** Notes something in the journal. It can only be found once. */
   public discover(discovery: DiscoveryId): void {
     if (this.discoveries.has(discovery)) return;
     this.discoveries.add(discovery);
     this.emit({ type: "discovered", discovery });
+  }
+
+  /** Changes the planet for good, once. */
+  public change(id: ChangeId): void {
+    if (this.changes.has(id)) return;
+    this.changes.add(id);
+    this.emit({ type: "changed", change: id });
+    changes.find((change) => change.id === id)?.bring?.(this);
   }
 
   public drainEvents(): readonly WorldEvent[] {
@@ -237,41 +437,61 @@ export class World {
     return drained;
   }
 
-  private isClear(at: Vec3, radius: number): boolean {
-    return (["flower", "tree", "mushroom"] as const).every(
-      (kind) => this.near(at, radius, kind).length === 0,
-    );
+  /** What three pats bring up depends on the ground. */
+  private unearth(at: Vec3): void {
+    const biome = biomeAt(this, at).id;
+    const find =
+      biome === "beach" && this.keepsakes("shell").length < LIMITS.shells
+        ? "shell"
+        : biome === "snow" && this.keepsakes("snowman").length === 0
+          ? "snowman"
+          : null;
+    if (find === null || !this.isClear(at, 0.12)) {
+      // Sand on its own grows nothing, but the grass behind it does.
+      this.plantSprout(
+        at,
+        "pat",
+        biome === "beach" && this.terrain.isLand(at) ? "daisy" : undefined,
+      );
+      return;
+    }
+    const { id } = this.leave(find, at);
+    this.emit({ type: "planted", id, by: "pat" });
   }
 
-  private sproutMushroom(at: Vec3): void {
-    if (this.all("mushroom").length >= LIMITS.mushrooms) return;
-    const tree = this.near(at, 0.55, "tree").find(({ growth }) => growth >= 1);
-    if (tree === undefined) return;
-    const spot = this.findGround(tree.pos, 0.1, 0.19);
-    if (spot === null || !this.isClear(spot, 0.07)) return;
-    const mushroom = this.add({ kind: "mushroom", pos: spot });
-    this.emit({ type: "planted", id: mushroom.id });
-    this.discover("mushrooms");
+  /** One change at a time, so that each gets its moment. */
+  private noticeChanges(): void {
+    const due = changes.find(({ id, needs }) => {
+      if (needs === undefined || this.changes.has(id)) return false;
+      const [have, need] = needs(this);
+      return have >= need;
+    });
+    if (due === undefined) return;
+    this.lookAround = 6;
+    this.change(due.id);
   }
 
   /** Glorious flowers attract butterflies, one for every couple of blooms. */
   private inviteVisitor(): void {
     if (this.night) return;
     const radiant = this.all("flower").filter(
-      (flower) => flower.growth >= RADIANT,
+      ({ growth, species }) => growth >= RADIANT && species !== "lily",
     );
     const present = this.all("butterfly").length;
-    const welcome = Math.min(LIMITS.butterflies, Math.ceil(radiant.length / 2));
     const host = radiant[Math.floor(this.random() * radiant.length)];
-    if (present >= welcome || host === undefined) return;
-    const butterfly = this.add({
-      kind: "butterfly",
-      hue: (present % 3) as 0 | 1 | 2,
-      pos: offset(host.pos, this.random() * Math.PI * 2, 0.6),
-      goal: host.id,
-      rest: 0,
-    });
-    this.emit({ type: "planted", id: butterfly.id });
-    this.discover("visitors");
+    if (present < Math.ceil(radiant.length / 2) && host !== undefined) {
+      this.welcomeButterfly(host);
+    }
+  }
+
+  /** Now and then a star falls, where the player will see it. */
+  private watchTheSky(dt: number): void {
+    this.starTimer -= dt;
+    if (this.starTimer > 0) return;
+    this.starTimer = this.between(...STAR_PAUSE);
+    if (this.keepsakes("star").length >= LIMITS.stars) return;
+    const bearing = this.random() * Math.PI * 2;
+    const star = this.leave("star", offset(this.focus, bearing, 0.3));
+    this.emit({ type: "star-fell", id: star.id });
   }
 }

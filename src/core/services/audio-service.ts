@@ -22,6 +22,21 @@ export type SoundName =
   | "dawn"
   | "rainbow"
   | "discover"
+  | "croak"
+  | "yip"
+  | "birdsong"
+  | "crystal"
+  | "shell"
+  | "thunder"
+  | "snow"
+  | "star"
+  | "wind"
+  | "switch"
+  | "knock"
+  | "moon"
+  | "wish"
+  | "gift"
+  | "change"
   | "click";
 
 export type Mood = "day" | "night";
@@ -43,6 +58,8 @@ export interface AudioService {
   /** Changes the character of the background ambience. */
   setMood(mood: Mood): void;
   setMuted(muted: boolean): void;
+  /** From 0 to 1, where 1 is as loud as it gets. */
+  setVolume(volume: number): void;
   /** Silences everything while the game is paused. */
   suspend(): void;
   resume(): void;

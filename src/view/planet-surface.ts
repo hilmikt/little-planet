@@ -1,9 +1,11 @@
 import Phaser from "phaser";
 
 import { palette } from "../config/palette.js";
-import type { PlanetCamera } from "../core/math/planet-camera.js";
+import type { Frame } from "./entity-view.js";
 import { fromLatLon, type Vec3 } from "../core/math/vec3.js";
-import { heightAt } from "../core/world/terrain.js";
+import { COLD_REACH } from "../core/world/biomes.js";
+import { climateOf } from "../core/world/climates.js";
+import type { Terrain } from "../core/world/terrain.js";
 
 const TERRAIN_TEXTURE = "terrain";
 const MAP_WIDTH = 384;
@@ -13,15 +15,20 @@ const HEIGHT_RANGE = 0.8;
 /** The quad is slightly larger than the planet to leave room for smooth edges. */
 const MARGIN = 1.03;
 const MAX_RIPPLES = 4;
-const MAX_CLOUD_SHADOWS = 3;
+const MAX_CLOUD_SHADOWS = 4;
+
+/** The channels of a #rrggbb colour, each from 0 to 1. */
+function channels(hex: string): [number, number, number] {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const channel = (shift: number): number => ((value >> shift) & 0xff) / 255;
+  return [channel(16), channel(8), channel(0)];
+}
 
 /** Writes a #rrggbb colour as a GLSL vec3 literal. */
-function glsl(hex: string): string {
-  const value = Number.parseInt(hex.slice(1), 16);
-  const channel = (shift: number): string =>
-    (((value >> shift) & 0xff) / 255).toFixed(4);
-  return `vec3(${channel(16)}, ${channel(8)}, ${channel(0)})`;
-}
+const glsl = (hex: string): string =>
+  `vec3(${channels(hex)
+    .map((value) => value.toFixed(4))
+    .join(", ")})`;
 
 const { terrain, light } = palette;
 const indices = (count: number): number[] => [...Array(count).keys()];
@@ -40,6 +47,13 @@ uniform float uPitch;
 uniform float uTime;
 uniform float uNight;
 uniform float uLush;
+uniform vec3 uGrassDeep;
+uniform vec3 uGrassMid;
+uniform vec3 uGrassLight;
+uniform vec3 uGrassPale;
+uniform float uFrost;
+uniform float uSeaLight;
+uniform float uFlash;
 ${indices(MAX_RIPPLES)
   .map((i) => `uniform vec4 uRipple${i};`)
   .join("\n")}
@@ -96,15 +110,20 @@ void main() {
   float h = (map.r - 0.5) * ${HEIGHT_RANGE.toFixed(2)};
 
   // Meadow: three flat greens with soft-edged patches, like cut paper.
-  vec3 grass = mix(${glsl(terrain.grassDeep)}, ${glsl(terrain.grass)}, smoothstep(0.36, 0.385, map.g));
-  grass = mix(grass, ${glsl(terrain.grassLight)}, smoothstep(0.6, 0.625, map.g));
-  grass = mix(grass, ${glsl(terrain.grassLight)}, 0.35 * smoothstep(0.66, 0.68, map.b));
-  grass = mix(mix(grass, ${glsl(terrain.grassPale)}, 0.42), grass, uLush);
+  vec3 grass = mix(uGrassDeep, uGrassMid, smoothstep(0.36, 0.385, map.g));
+  grass = mix(grass, uGrassLight, smoothstep(0.6, 0.625, map.g));
+  grass = mix(grass, uGrassLight, 0.35 * smoothstep(0.66, 0.68, map.b));
+  grass = mix(mix(grass, uGrassPale, 0.42), grass, uLush);
   grass *= mix(0.9, 1.0, smoothstep(0.05, 0.09, h));
+  // Snow settles from the pole down, with an edge as ragged as a coastline.
+  float snowLine = cos(uFrost * ${COLD_REACH.toFixed(3)}) + (map.b - 0.5) * 0.05;
+  float snow = smoothstep(0.0, 0.012, q.y - snowLine) * step(0.02, uFrost);
+  vec3 snowColor = mix(${glsl(terrain.snowShade)}, ${glsl(terrain.snow)}, smoothstep(0.38, 0.44, map.g));
   // Slopes facing the sun catch it.
   float slope = h - (lookUp(normalize(q + sun * 0.035)).r - 0.5) * ${HEIGHT_RANGE.toFixed(2)};
   vec3 sand = mix(${glsl(terrain.sandWet)}, ${glsl(terrain.sand)}, smoothstep(0.004, 0.018, h));
   vec3 land = mix(sand, grass, smoothstep(0.044, 0.052, h));
+  land = mix(land, snowColor, snow * smoothstep(0.02, 0.03, h));
   land *= 1.0 + clamp(slope * 1.6, -0.1, 0.12);
 
   // Water: shelves of deepening blue, foam that breathes along the shore.
@@ -137,10 +156,15 @@ ${indices(MAX_CLOUD_SHADOWS)
   .join("\n")}
   color *= shade * mix(vec3(1.0), vec3(0.8, 0.8, 0.96), clouds);
 
-  // Moonlight drains the colour a little before tinting what is left.
-  vec3 pale = mix(color, vec3(dot(color, vec3(0.3, 0.55, 0.15))), 0.14);
-  vec3 dark = pale * ${glsl(light.moonlight)} * 1.15 + vec3(0.012, 0.012, 0.05);
+  // Moonlight cools the colours without draining them.
+  vec3 dark = color * ${glsl(light.moonlight)} * 1.12 + vec3(0.01, 0.015, 0.06);
   color = mix(color, dark, uNight);
+  // The light a star left in the sea: along the shore, and in drifting bands.
+  float bands = smoothstep(0.72, 1.0, sin(q.y * 34.0 + swell * 1.6 + q.x * 5.0) * 0.5 + 0.5);
+  float seaGlow = clamp(foam, 0.0, 1.0) * 0.95 + bands * 0.3 * smoothstep(0.03, 0.1, depth);
+  seaGlow += 0.8 * smoothstep(0.62, 0.7, glint) * smoothstep(0.06, 0.12, depth);
+  color = mix(color, ${glsl(terrain.seaLight)}, clamp(seaGlow, 0.0, 1.0) * water * uSeaLight * uNight * 0.85);
+  color += uFlash * vec3(0.2, 0.2, 0.26);
 
   float rim = pow(1.0 - n.z, 2.6);
   vec3 rimColor = mix(${glsl(light.rimDay)}, ${glsl(light.rimNight)}, uNight);
@@ -149,6 +173,16 @@ ${indices(MAX_CLOUD_SHADOWS)
   gl_FragColor = vec4(color * alpha, alpha);
 }
 `;
+
+/** The lasting state of the ground, each from 0 to 1. */
+export interface SurfaceLook {
+  /** How fresh the meadow is. */
+  readonly lush: number;
+  /** How far the snow has spread. */
+  readonly frost: number;
+  /** How brightly the sea glows at night. */
+  readonly seaLight: number;
+}
 
 interface Ripple {
   at: Vec3;
@@ -166,9 +200,17 @@ export class PlanetSurface {
   }));
   private nextRipple = 0;
 
-  public constructor(scene: Phaser.Scene) {
-    bakeTerrain(scene.textures);
+  /** Seconds of brightness left after a flash of lightning. */
+  private flash = 0;
+  private shape = -1;
+
+  public constructor(private readonly scene: Phaser.Scene) {
+    // Only reserves the texture; `setTerrain` draws on it.
+    if (!scene.textures.exists(TERRAIN_TEXTURE)) {
+      scene.textures.createCanvas(TERRAIN_TEXTURE, MAP_WIDTH + 2, MAP_HEIGHT);
+    }
     const float = { type: "1f", value: 0 };
+    const color = () => ({ type: "3f", value: { x: 0, y: 0, z: 0 } });
     const vector = () => ({ type: "4f", value: { x: 0, y: 1, z: 0, w: 0 } });
     const base = new Phaser.Display.BaseShader("planet", FRAGMENT, undefined, {
       uYaw: { ...float },
@@ -176,6 +218,13 @@ export class PlanetSurface {
       uTime: { ...float },
       uNight: { ...float },
       uLush: { ...float },
+      uGrassDeep: color(),
+      uGrassMid: color(),
+      uGrassLight: color(),
+      uGrassPale: color(),
+      uFrost: { ...float },
+      uSeaLight: { ...float },
+      uFlash: { ...float },
       ...Object.fromEntries(
         indices(MAX_RIPPLES).map((i) => [`uRipple${i}`, vector()]),
       ),
@@ -195,6 +244,23 @@ export class PlanetSurface {
     );
   }
 
+  /** Draws another coastline; does nothing if it is the same one. */
+  public setTerrain(terrain: Terrain): void {
+    if (terrain.shape === this.shape) return;
+    this.shape = terrain.shape;
+    bakeTerrain(this.scene.textures, terrain);
+    const { deep, mid, light, pale } =
+      palette.climates[climateOf(terrain.shape)];
+    this.setColor("uGrassDeep", deep);
+    this.setColor("uGrassMid", mid);
+    this.setColor("uGrassLight", light);
+    this.setColor("uGrassPale", pale);
+  }
+
+  public lightUp(): void {
+    this.flash = 0.4;
+  }
+
   public addRipple(at: Vec3, seconds = 1.3): void {
     const ripple = this.ripples[this.nextRipple];
     this.nextRipple = (this.nextRipple + 1) % MAX_RIPPLES;
@@ -205,11 +271,8 @@ export class PlanetSurface {
   }
 
   public update(
-    dt: number,
-    time: number,
-    camera: PlanetCamera,
-    night: number,
-    lush: number,
+    { dt, time, camera, night }: Frame,
+    look: SurfaceLook,
     clouds: readonly { readonly pos: Vec3; readonly fill: number }[],
   ): void {
     const { shader } = this;
@@ -222,7 +285,11 @@ export class PlanetSurface {
     shader.setUniform("uPitch.value", camera.pitch);
     shader.setUniform("uTime.value", time);
     shader.setUniform("uNight.value", night);
-    shader.setUniform("uLush.value", lush);
+    shader.setUniform("uLush.value", look.lush);
+    shader.setUniform("uFrost.value", look.frost);
+    shader.setUniform("uSeaLight.value", look.seaLight);
+    this.flash = Math.max(0, this.flash - dt);
+    shader.setUniform("uFlash.value", this.flash / 0.4);
     this.ripples.forEach((ripple, i) => {
       ripple.life = Math.max(0, ripple.life - dt / ripple.seconds);
       this.setVector(`uRipple${i}`, ripple.at, ripple.life);
@@ -234,6 +301,11 @@ export class PlanetSurface {
     }
   }
 
+  private setColor(name: string, hex: string): void {
+    const [x, y, z] = channels(hex);
+    this.shader.setUniform(`${name}.value`, { x, y, z });
+  }
+
   private setVector(name: string, { x, y, z }: Vec3, w: number): void {
     this.shader.setUniform(`${name}.value`, { x, y, z, w });
   }
@@ -243,11 +315,15 @@ export class PlanetSurface {
  * Bakes the terrain into a small map: red is height, green and blue are two
  * scales of variation for the meadow.
  */
-function bakeTerrain(textures: Phaser.Textures.TextureManager): void {
-  if (textures.exists(TERRAIN_TEXTURE)) return;
+function bakeTerrain(
+  textures: Phaser.Textures.TextureManager,
+  terrain: Terrain,
+): void {
   const width = MAP_WIDTH + 2;
-  const texture = textures.createCanvas(TERRAIN_TEXTURE, width, MAP_HEIGHT);
-  if (texture === null) throw new Error("Could not create the terrain map.");
+  const texture = textures.get(TERRAIN_TEXTURE);
+  if (!(texture instanceof Phaser.Textures.CanvasTexture)) {
+    throw new Error("Could not create the terrain map.");
+  }
   const image = texture.context.createImageData(width, MAP_HEIGHT);
   for (let row = 0; row < MAP_HEIGHT; row += 1) {
     const lat = 90 - ((row + 0.5) / MAP_HEIGHT) * 180;
@@ -255,7 +331,7 @@ function bakeTerrain(textures: Phaser.Textures.TextureManager): void {
       const lon = ((column - 0.5) / MAP_WIDTH) * 360 - 180;
       const p = fromLatLon(lat, lon);
       const i = (row * width + column) * 4;
-      image.data[i] = (heightAt(p) / HEIGHT_RANGE + 0.5) * 255;
+      image.data[i] = (terrain.heightAt(p) / HEIGHT_RANGE + 0.5) * 255;
       image.data[i + 1] = patches(p, 2.7) * 255;
       image.data[i + 2] = patches(p, 6.3) * 255;
       image.data[i + 3] = 255;
