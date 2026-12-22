@@ -36,6 +36,9 @@ npm run dev
 
 Open the URL shown in the terminal (http://127.0.0.1:5173).
 
+Ready-made builds of the web game and the Chrome extension are attached to each
+[release](https://github.com/hilmikt/little-planet/releases).
+
 ## Controls
 
 | Action          | Mouse              | Touch   | Keyboard   |
@@ -68,7 +71,16 @@ Each build is about 1.5 MB (0.4 MB compressed), most of it Phaser.
 
 ## Platforms
 
-- **Web.** Upload `dist/web` to any static host, in any folder.
+- **Web.** Upload `dist/web` to any static host, in any folder. To play it on
+  other devices of your own, serve the finished build rather than the
+  development server, bound to one address, for example a Tailscale one:
+  `npx vite preview --outDir dist/web --host <address> --port 5173`.
+- **GitHub Pages.** [.github/workflows/pages.yml](.github/workflows/pages.yml)
+  runs typecheck, lint and tests on every push to `main`, builds `dist/web` and
+  publishes it to GitHub Pages; nothing is published if a check fails. Pages
+  has to be switched on once under Settings → Pages → Source: GitHub Actions.
+  GitHub offers Pages for private repositories only on paid plans, so this
+  repository is not published there yet.
 - **Chrome.** Build it, open `chrome://extensions`, switch on Developer mode,
   choose "Load unpacked" and select `dist/chrome`. It asks only for the
   `storage` permission and works offline. It is not in the Chrome Web Store.
