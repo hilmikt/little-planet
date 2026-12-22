@@ -4,6 +4,8 @@ A tiny living planet to touch, water and explore. Turn it, poke things, carry
 things around, and watch what comes of it. There are no timers, scores,
 currencies or ways to lose. What you do changes the planet for good.
 
+**Play it in your browser: https://hilmikt.github.io/little-planet/**
+
 It runs in the browser, as an offline Chrome extension, and has a build prepared
 for YouTube Playables.
 
@@ -77,10 +79,9 @@ Each build is about 1.5 MB (0.4 MB compressed), most of it Phaser.
   `npx vite preview --outDir dist/web --host <address> --port 5173`.
 - **GitHub Pages.** [.github/workflows/pages.yml](.github/workflows/pages.yml)
   runs typecheck, lint and tests on every push to `main`, builds `dist/web` and
-  publishes it to GitHub Pages; nothing is published if a check fails. Pages
-  has to be switched on once under Settings → Pages → Source: GitHub Actions.
-  GitHub offers Pages for private repositories only on paid plans, so this
-  repository is not published there yet.
+  publishes it to https://hilmikt.github.io/little-planet/; nothing is
+  published if a check fails. In a fork, switch Pages on once under Settings →
+  Pages → Source: GitHub Actions.
 - **Chrome.** Build it, open `chrome://extensions`, switch on Developer mode,
   choose "Load unpacked" and select `dist/chrome`. It asks only for the
   `storage` permission and works offline. It is not in the Chrome Web Store.
