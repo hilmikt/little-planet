@@ -89,6 +89,11 @@ export class Terrain {
     return p.y > INLAND && this.heightAt(p) < -0.03;
   }
 
+  /** The sea all round the planet, as opposed to the still water inland. */
+  public isSea(p: Vec3): boolean {
+    return p.y <= INLAND && this.isWater(p);
+  }
+
   /** Open sea with room for a whale, on the part of the globe people can see. */
   public isDeepWater(p: Vec3): boolean {
     return p.y > -0.5 && p.y < INLAND && this.heightAt(p) < -0.13;

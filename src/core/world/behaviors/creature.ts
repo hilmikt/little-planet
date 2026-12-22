@@ -100,14 +100,10 @@ function walkTo(self: Creature, target: Vec3, goal: number | null): void {
 const isAmphibious = ({ species }: Creature): boolean =>
   TEMPERAMENTS[species].amphibious === true;
 
-function canStand(self: Creature, pos: Vec3, world: World): boolean {
-  return (
-    world.terrain.isLand(pos) || (isAmphibious(self) && !isSea(pos, world))
-  );
+/** Frogs go anywhere but the open sea: sand, shallows and the pond itself. */
+function canStand(self: Creature, pos: Vec3, { terrain }: World): boolean {
+  return isAmphibious(self) ? !terrain.isSea(pos) : terrain.isLand(pos);
 }
-
-const isSea = (pos: Vec3, { terrain }: World): boolean =>
-  terrain.isWater(pos) && !terrain.isPond(pos);
 
 /** Steps forward; returns false when the shore is in the way. */
 function step(self: Creature, distance: number, world: World): boolean {

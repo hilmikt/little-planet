@@ -251,6 +251,28 @@ describe("creatures", () => {
     expect(world.discoveries).toContain("friends");
   });
 
+  it("frogs cross the sand and shallows to sit on a lily", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const world = new World(seeded(seed));
+      for (const lon of [-21, -19, -17]) {
+        world.add({
+          kind: "flower",
+          species: "lily",
+          variant: "plain",
+          pos: fromLatLon(29, lon),
+          growth: 2,
+        });
+      }
+      world.welcome("frog", fromLatLon(29, -19));
+      const frog = first(world, "creature");
+      run(world, 120, () => {
+        expect(terrain.isSea(frog.pos)).toBe(false);
+        return world.discoveries.has("lily-seat");
+      });
+      expect(world.discoveries).toContain("lily-seat");
+    }
+  });
+
   it("sleep at night and get up in the morning", () => {
     const world = new World(seeded(1));
     const bunny = addCreature(world, "bunny", MEADOW);
