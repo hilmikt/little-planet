@@ -67,9 +67,13 @@ export class CreatureView extends EntityView<Creature> {
         this.emote("environment/heart", 2);
         break;
       case "launched":
-        this.leap(event.by === "moon" ? 1.1 : 2);
-        if (event.by === "moon") this.gravity = 1.7;
-        else this.emote("environment/star", 4);
+        if (event.by === "moon") {
+          // A slow, floaty hop; tapping the moon again does not lift it higher.
+          if (this.leap(1.1)) this.gravity = 1.7;
+        } else {
+          this.leap(2);
+          this.emote("environment/star", 4);
+        }
         break;
       case "arrived":
         this.leap(1.2);
@@ -229,9 +233,12 @@ export class CreatureView extends EntityView<Creature> {
     }
   }
 
-  private leap(speed: number): void {
+  /** Jumps, unless already in the air: taps in a row must not climb higher. */
+  private leap(speed: number): boolean {
+    if (this.hop > 0) return false;
     this.hopSpeed = speed;
     this.squash.kick(4);
+    return true;
   }
 
   private snore(dt: number): void {
