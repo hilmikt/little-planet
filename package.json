@@ -10,6 +10,7 @@
     "build:web": "vite build --mode web",
     "build:chrome": "vite build --mode chrome",
     "build:youtube": "vite build --mode youtube",
+    "package:web": "npm run build:web && node scripts/package-web.mjs",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",

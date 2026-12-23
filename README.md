@@ -67,6 +67,7 @@ npm run build         # same as build:web
 npm run build:web     # dist/web
 npm run build:chrome  # dist/chrome, a Manifest V3 extension
 npm run build:youtube # dist/youtube, uses the Playables SDK
+npm run package:web   # builds dist/web and zips it into release/ for itch.io
 ```
 
 Each build is about 1.5 MB (0.4 MB compressed), most of it Phaser.
@@ -82,6 +83,9 @@ Each build is about 1.5 MB (0.4 MB compressed), most of it Phaser.
   publishes it to https://hilmikt.github.io/little-planet/; nothing is
   published if a check fails. In a fork, switch Pages on once under Settings →
   Pages → Source: GitHub Actions.
+- **itch.io and similar sites.** `npm run package:web` writes the ZIP they ask for.
+  Page text, cover, logo and screenshots are in
+  [marketing/itch](marketing/itch/README.md).
 - **Chrome.** Build it, open `chrome://extensions`, switch on Developer mode,
   choose "Load unpacked" and select `dist/chrome`. It asks only for the
   `storage` permission and works offline. It is not in the Chrome Web Store.
